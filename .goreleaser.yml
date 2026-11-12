@@ -1,3 +1,5 @@
+version: 2
+
 project_name: goplayer
 
 builds:
@@ -15,7 +17,7 @@ builds:
     ldflags:
       - -s -w
 
-  - id: unix
+  - id: linux
     main: ./cmd/goplayer
     binary: goplayer
     goos:
@@ -28,15 +30,16 @@ builds:
       - -s -w
 
 archives:
-  - id: windows-archive
-    builds: [windows]
-    format: zip
-    name_template: "goplayer-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
-
-  - id: unix-archive
-    builds: [unix]
-    format: tar.gz
-    name_template: "goplayer-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+  - name_template: "goplayer-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+    ids:
+      - windows
+      - linux
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
 
 checksum:
   name_template: "goplayer-{{ .Version }}-checksums.txt"
@@ -55,4 +58,4 @@ release:
     name: Reproductor-go
   name_template: "GoPlayer {{ .Version }}"
   draft: false
-  prerelease: false
+  prerelease: auto

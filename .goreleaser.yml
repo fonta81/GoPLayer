@@ -1,0 +1,58 @@
+project_name: goplayer
+
+builds:
+  - id: windows
+    main: ./cmd/goplayer
+    binary: goplayer
+    goos:
+      - windows
+    goarch:
+      - amd64
+      - 386
+      - arm64
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w
+
+  - id: unix
+    main: ./cmd/goplayer
+    binary: goplayer
+    goos:
+      - linux
+    goarch:
+      - amd64
+    env:
+      - CGO_ENABLED=1
+    ldflags:
+      - -s -w
+
+archives:
+  - id: windows-archive
+    builds: [windows]
+    format: zip
+    name_template: "goplayer-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+
+  - id: unix-archive
+    builds: [unix]
+    format: tar.gz
+    name_template: "goplayer-{{ .Version }}-{{ .Os }}-{{ .Arch }}"
+
+checksum:
+  name_template: "goplayer-{{ .Version }}-checksums.txt"
+  algorithm: sha256
+
+changelog:
+  sort: desc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+
+release:
+  github:
+    owner: fonta81
+    name: Reproductor-go
+  name_template: "GoPlayer {{ .Version }}"
+  draft: false
+  prerelease: false

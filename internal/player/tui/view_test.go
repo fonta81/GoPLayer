@@ -16,9 +16,9 @@ func TestAppViewAdaptsToTerminalWidth(t *testing.T) {
 	defer app.Audio.Close()
 	app.playlist.Add(model.Track{Title: "Una canción de prueba", Artist: "Artista de prueba", Duration: 4 * time.Minute})
 	app.playlist.Add(model.Track{Title: "Otra canción", Artist: "Otro artista", Duration: 3 * time.Minute})
-	app.state = model.StatePlaying
-	app.elapsed = 45 * time.Second
-	app.totalTime = 4 * time.Minute
+	app.playback.State = model.StatePlaying
+	app.playback.Elapsed = 45 * time.Second
+	app.playback.TotalTime = 4 * time.Minute
 
 	for _, width := range []int{40, 80, 140} {
 		t.Run(fmt.Sprintf("width-%d", width), func(t *testing.T) {
@@ -46,7 +46,7 @@ func TestAppProgressBarFitsNarrowTerminal(t *testing.T) {
 	defer app.Audio.Close()
 	updated, _ := app.Update(tea.WindowSizeMsg{Width: 40, Height: 20})
 	app = updated.(AppModel)
-	if app.progressBar.Width < 1 || app.progressBar.Width > 40 {
-		t.Errorf("ancho de progreso no adaptado al terminal: %d", app.progressBar.Width)
+	if app.view.ProgressBar.Width < 1 || app.view.ProgressBar.Width > 40 {
+		t.Errorf("ancho de progreso no adaptado al terminal: %d", app.view.ProgressBar.Width)
 	}
 }

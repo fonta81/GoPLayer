@@ -33,14 +33,14 @@ func (r *RootModel) syncMenuState() {
 		trackCount = r.playerModel.playlist.Length()
 	}
 
-	volPct := format.VolumePercentageInt(r.playerModel.volumeLevel, minVolume, maxVolume)
+	volPct := format.VolumePercentageInt(r.playerModel.playback.VolumeLevel, minVolume, maxVolume)
 	isMuted := false
 	if r.playerModel.Audio != nil {
 		isMuted = r.playerModel.Audio.IsMuted()
 	}
 
 	state := menu.PlayerState{TrackCount: trackCount, Volume: volPct, IsMuted: isMuted}
-	switch r.playerModel.state {
+	switch r.playerModel.playback.State {
 	case model.StatePlaying:
 		state.State = "Reproduciendo"
 		state.IsPlaying = true
@@ -90,7 +90,7 @@ func (r RootModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case menu.SelectMsg:
 		switch msg.Action {
 		case menu.ActionTogglePlay:
-			if r.playerModel.state == model.StateStopped {
+			if r.playerModel.playback.State == model.StateStopped {
 				if r.playerModel.playlist.Length() > 0 {
 					var pm tea.Model
 					var cmd tea.Cmd
@@ -133,15 +133,15 @@ func (r RootModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case menu.ActionLibrary:
 			r.currentScreen = ScreenPlayer
-			r.playerModel.isPickingFolder = false
-			r.playerModel.isFiltering = false
+			r.playerModel.browser.Picking = false
+			r.playerModel.filter.Active = false
 			r.syncMenuState()
 			return r, nil
 
 		case menu.ActionSettings:
 			r.currentScreen = ScreenPlayer
-			r.playerModel.isFiltering = false
-			cmd := r.playerModel.openBrowser(r.playerModel.musicDir)
+			r.playerModel.filter.Active = false
+			cmd := r.playerModel.openBrowser(r.playerModel.library.MusicDir)
 			r.syncMenuState()
 			return r, cmd
 
@@ -177,7 +177,7 @@ func (r RootModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return r, tea.Batch(cmds...)
 		}
 
-		if msg.String() == "esc" && !r.playerModel.isFiltering && !r.playerModel.isPickingFolder && !r.playerModel.eqActive {
+		if msg.String() == "esc" && !r.playerModel.filter.Active && !r.playerModel.browser.Picking && !r.playerModel.equalizer.Active {
 			r.currentScreen = ScreenMenu
 			r.syncMenuState()
 			return r, nil

@@ -16,43 +16,62 @@ type browserEntry struct {
 	isDir bool
 }
 
+type PlaybackUIState struct {
+	State       model.PlaybackState
+	Elapsed     time.Duration
+	TotalTime   time.Duration
+	CursorIndex int
+	VolumeLevel float64
+	LastError   error
+}
+
+type ViewState struct {
+	Width       int
+	Height      int
+	ProgressBar progress.Model
+	ShowHelp    bool
+	ShowQueue   bool
+}
+
+type BrowserState struct {
+	Picking bool
+	Path    string
+	Entries []browserEntry
+	Cursor  int
+}
+
+type FilterState struct {
+	Active            bool
+	Input             textinput.Model
+	Query             string
+	FilteredIndices   []int
+	FilterCursor      int
+	SearchCandidates  []searchCandidate
+	SearchRevision    uint64
+	SuggestionLimit   int
+	SuggestionIndices []int
+	SuggestionCursor  int
+}
+
+type EqualizerState struct {
+	Active bool
+	Cursor int
+}
+
+type LibraryState struct {
+	MusicDir string
+}
+
 type AppModel struct {
 	playlist *model.Playlist
 	Audio    *audio.AudioEngine
 
-	state       model.PlaybackState
-	elapsed     time.Duration
-	totalTime   time.Duration
-	cursorIndex int
-	volumeLevel float64
-	lastError   error
-
-	width       int
-	height      int
-	progressBar progress.Model
-	showHelp    bool
-	showQueue   bool
-
-	musicDir        string
-	isPickingFolder bool
-	browserPath     string
-	browserEntries  []browserEntry
-	browserCursor   int
-
-	isFiltering      bool
-	filterInput      textinput.Model
-	filterQuery      string
-	filteredIndices  []int
-	filterCursor     int
-	searchCandidates []searchCandidate
-	searchRevision   uint64
-
-	eqActive bool
-	eqCursor int
-
-	suggestionLimit   int
-	suggestionIndices []int
-	suggestionCursor  int
+	playback  PlaybackUIState
+	view      ViewState
+	browser   BrowserState
+	filter    FilterState
+	equalizer EqualizerState
+	library   LibraryState
 }
 
 func NewAppModel(initialDir string) AppModel {
@@ -66,19 +85,23 @@ func NewAppModel(initialDir string) AppModel {
 	ti.Width = 40
 
 	return AppModel{
-		playlist:        model.NewPlaylist(),
-		Audio:           audio.NewAudioEngine(),
-		state:           model.StateStopped,
-		progressBar:     bar,
-		volumeLevel:     0,
-		showHelp:        false,
-		showQueue:       true,
-		musicDir:        initialDir,
-		filterInput:     ti,
-		isFiltering:     false,
-		filterQuery:     "",
-		filteredIndices: nil,
-		filterCursor:    0,
-		suggestionLimit: 6,
+		playlist: model.NewPlaylist(),
+		Audio:    audio.NewAudioEngine(),
+		playback: PlaybackUIState{
+			State:       model.StateStopped,
+			VolumeLevel: 0,
+		},
+		view: ViewState{
+			ProgressBar: bar,
+			ShowHelp:    false,
+			ShowQueue:   true,
+		},
+		filter: FilterState{
+			Input:           ti,
+			SuggestionLimit: 6,
+		},
+		library: LibraryState{
+			MusicDir: initialDir,
+		},
 	}
 }

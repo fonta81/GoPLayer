@@ -18,13 +18,13 @@ type filterMatch struct {
 
 func (m *AppModel) rebuildFilteredIndices() {
 	trackCount := m.playlist.Length()
-	m.filteredIndices = make([]int, 0, trackCount)
-	m.suggestionIndices = make([]int, 0, max(0, min(m.suggestionLimit, trackCount)))
+	m.filter.FilteredIndices = make([]int, 0, trackCount)
+	m.filter.SuggestionIndices = make([]int, 0, max(0, min(m.filter.SuggestionLimit, trackCount)))
 
-	query := strings.ToLower(strings.TrimSpace(m.filterQuery))
+	query := strings.ToLower(strings.TrimSpace(m.filter.Query))
 	if query == "" {
 		for i := 0; i < trackCount; i++ {
-			m.filteredIndices = append(m.filteredIndices, i)
+			m.filter.FilteredIndices = append(m.filter.FilteredIndices, i)
 		}
 		m.copySuggestions()
 		return
@@ -33,7 +33,7 @@ func (m *AppModel) rebuildFilteredIndices() {
 	m.ensureSearchCandidates()
 	queryRunes := []rune(query)
 	matches := make([]filterMatch, 0, trackCount)
-	for i, candidate := range m.searchCandidates {
+	for i, candidate := range m.filter.SearchCandidates {
 		if position := strings.Index(candidate.normalized, query); position >= 0 {
 			score := 100 + max(0, 30-position*2)
 			if strings.HasPrefix(candidate.normalized, query) {
@@ -51,29 +51,29 @@ func (m *AppModel) rebuildFilteredIndices() {
 
 	sort.Slice(matches, func(i, j int) bool { return matches[i].score > matches[j].score })
 	for _, match := range matches {
-		m.filteredIndices = append(m.filteredIndices, match.index)
+		m.filter.FilteredIndices = append(m.filter.FilteredIndices, match.index)
 	}
 	m.copySuggestions()
 }
 
 func (m *AppModel) ensureSearchCandidates() {
-	if m.searchRevision == m.playlist.Revision() && len(m.searchCandidates) == m.playlist.Length() {
+	if m.filter.SearchRevision == m.playlist.Revision() && len(m.filter.SearchCandidates) == m.playlist.Length() {
 		return
 	}
-	m.searchCandidates = make([]searchCandidate, 0, m.playlist.Length())
+	m.filter.SearchCandidates = make([]searchCandidate, 0, m.playlist.Length())
 	for _, track := range m.playlist.Tracks() {
 		normalized := strings.ToLower(track.DisplayName())
-		m.searchCandidates = append(m.searchCandidates, searchCandidate{
+		m.filter.SearchCandidates = append(m.filter.SearchCandidates, searchCandidate{
 			normalized: normalized,
 			runeLength: utf8.RuneCountInString(normalized),
 		})
 	}
-	m.searchRevision = m.playlist.Revision()
+	m.filter.SearchRevision = m.playlist.Revision()
 }
 
 func (m *AppModel) copySuggestions() {
-	limit := max(0, min(m.suggestionLimit, len(m.filteredIndices)))
-	m.suggestionIndices = append(m.suggestionIndices[:0], m.filteredIndices[:limit]...)
+	limit := max(0, min(m.filter.SuggestionLimit, len(m.filter.FilteredIndices)))
+	m.filter.SuggestionIndices = append(m.filter.SuggestionIndices[:0], m.filter.FilteredIndices[:limit]...)
 }
 
 func isRuneSubsequence(query []rune, candidate string) bool {

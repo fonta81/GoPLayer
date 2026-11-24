@@ -30,12 +30,12 @@ func renderVolumeBar(level, minVal, maxVal float64, muted bool) string {
 }
 
 func (m AppModel) renderFilterBar() string {
-	if !m.isFiltering {
+	if !m.filter.Active {
 		return ""
 	}
-	count := len(m.filteredIndices)
+	count := len(m.filter.FilteredIndices)
 	summary := fmt.Sprintf(" [%d matches]", count)
-	bar := lipgloss.NewStyle().Foreground(cyan).Render("/ ") + lipgloss.NewStyle().Foreground(foreground).Render(m.filterInput.View())
+	bar := lipgloss.NewStyle().Foreground(cyan).Render("/ ") + lipgloss.NewStyle().Foreground(foreground).Render(m.filter.Input.View())
 	return lipgloss.JoinHorizontal(lipgloss.Left, bar, lipgloss.NewStyle().Foreground(comment).Render(summary))
 }
 
@@ -58,35 +58,35 @@ func renderTrackRow(cursor string, index int, track model.Track, isCurrent, isHi
 }
 
 func (m AppModel) renderSuggestions() string {
-	if !m.isFiltering || len(m.suggestionIndices) == 0 {
+	if !m.filter.Active || len(m.filter.SuggestionIndices) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	b.WriteString(lipgloss.NewStyle().Foreground(comment).Render(" Sugerencias:"))
 	b.WriteString("\n")
-	limit := len(m.suggestionIndices)
+	limit := len(m.filter.SuggestionIndices)
 	for i := 0; i < limit; i++ {
-		idx := m.suggestionIndices[i]
+		idx := m.filter.SuggestionIndices[i]
 		t, ok := m.playlist.At(idx)
 		if !ok {
 			continue
 		}
 		cursor := "   "
-		if i == m.suggestionCursor {
+		if i == m.filter.SuggestionCursor {
 			cursor = "→  "
 		}
-		b.WriteString(renderTrackRow(cursor, idx, t, idx == m.playlist.CurrentIndex(), i == m.suggestionCursor, max(12, m.queueTitleWidth()-2)))
+		b.WriteString(renderTrackRow(cursor, idx, t, idx == m.playlist.CurrentIndex(), i == m.filter.SuggestionCursor, max(12, m.queueTitleWidth()-2)))
 	}
 	return b.String()
 }
 
 func (m AppModel) View() string {
-	if m.lastError != nil {
+	if m.playback.LastError != nil {
 		return m.renderErrorScreen()
 	}
 
 	sections := []string{m.renderHeader()}
-	if m.isPickingFolder {
+	if m.browser.Picking {
 		sections = append(sections, "", m.renderNowPlayingPanel(), m.renderBrowserPanel())
 	} else {
 		if m.usesWideLayout() {
@@ -94,13 +94,13 @@ func (m AppModel) View() string {
 		} else {
 			sections = append(sections, "", m.renderNowPlayingPanel())
 		}
-		if m.eqActive {
+		if m.equalizer.Active {
 			sections = append(sections, m.renderEQPanel())
 		}
-		if m.showQueue && !m.usesWideLayout() {
+		if m.view.ShowQueue && !m.usesWideLayout() {
 			sections = append(sections, m.renderQueueCard())
 		}
-		if m.showHelp {
+		if m.view.ShowHelp {
 			sections = append(sections, "", m.renderHelpPanel())
 		}
 	}
@@ -109,8 +109,8 @@ func (m AppModel) View() string {
 
 func (m AppModel) renderHeader() string {
 	contentWidth := 70
-	if m.width > 0 {
-		contentWidth = min(contentWidth, max(24, m.width-10))
+	if m.view.Width > 0 {
+		contentWidth = min(contentWidth, max(24, m.view.Width-6))
 	}
 	content := lipgloss.JoinVertical(
 		lipgloss.Center,
@@ -118,8 +118,8 @@ func (m AppModel) renderHeader() string {
 		lipgloss.NewStyle().Foreground(comment).Italic(true).Render(appSubtitle),
 	)
 	header := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(purple).Width(contentWidth).Align(lipgloss.Center).Padding(0, 1).Render(content)
-	if m.width > 0 {
-		return lipgloss.PlaceHorizontal(m.width, lipgloss.Center, header)
+	if m.view.Width > 0 {
+		return lipgloss.PlaceHorizontal(m.view.Width, lipgloss.Center, header)
 	}
 	return header
 }
@@ -140,7 +140,7 @@ func (m AppModel) renderNowPlayingPanel() string {
 		content.WriteString(lipgloss.NewStyle().Foreground(comment).Render(prompt))
 	}
 
-	dir := m.musicDir
+	dir := m.library.MusicDir
 	if dir == "" {
 		dir = "Sin directorio seleccionado"
 	}
@@ -155,7 +155,7 @@ func (m AppModel) renderStatusLine(track model.Track) string {
 	var icon string
 	var style lipgloss.Style
 
-	switch m.state {
+	switch m.playback.State {
 	case model.StatePlaying:
 		icon, style = iconPlay, lipgloss.NewStyle().Bold(true).Foreground(green)
 	case model.StatePaused:
@@ -171,22 +171,22 @@ func (m AppModel) renderStatusLine(track model.Track) string {
 		artist = "Artista desconocido"
 	}
 	artist = lipgloss.NewStyle().Foreground(cyan).Render(format.Truncate(artist, titleWidth))
-	return lipgloss.JoinVertical(lipgloss.Left, style.Render(icon+" "+m.state.Label()), title, artist)
+	return lipgloss.JoinVertical(lipgloss.Left, style.Render(icon+" "+m.playback.State.Label()), title, artist)
 }
 
 func (m AppModel) renderProgressBar() string {
 	percent := 0.0
-	if m.totalTime > 0 {
-		percent = float64(m.elapsed) / float64(m.totalTime)
+	if m.playback.TotalTime > 0 {
+		percent = float64(m.playback.Elapsed) / float64(m.playback.TotalTime)
 	}
 
-	m.progressBar.FullColor = string(pink)
-	m.progressBar.EmptyColor = string(selection)
+	m.view.ProgressBar.FullColor = string(pink)
+	m.view.ProgressBar.EmptyColor = string(selection)
 
-	progressBar := m.progressBar
+	progressBar := m.view.ProgressBar
 	progressBar.Width = min(progressBar.Width, max(1, m.nowPlayingContentWidth()-18))
 	bar := progressBar.ViewAs(percent)
-	timeInfo := fmt.Sprintf(" %s / %s", format.Duration(m.elapsed), format.Duration(m.totalTime))
+	timeInfo := fmt.Sprintf(" %s / %s", format.Duration(m.playback.Elapsed), format.Duration(m.playback.TotalTime))
 	return bar + lipgloss.NewStyle().Foreground(cyan).Render(timeInfo)
 }
 
@@ -201,7 +201,7 @@ func (m AppModel) renderMetadataLine() string {
 		shuffleIcon = lipgloss.NewStyle().Foreground(purple).Render(" " + iconShuffle + " ")
 	}
 
-	volBar := renderVolumeBar(m.volumeLevel, minVolume, maxVolume, m.Audio.IsMuted())
+	volBar := renderVolumeBar(m.playback.VolumeLevel, minVolume, maxVolume, m.Audio.IsMuted())
 	if m.nowPlayingContentWidth() < 45 {
 		modes := fmt.Sprintf("%s %s  |  %s", iconQueue, queueDisplay, repeatIcon(m.playlist.Repeat()))
 		if m.playlist.IsShuffling() {
@@ -217,7 +217,7 @@ func (m AppModel) renderMetadataLine() string {
 }
 
 func (m AppModel) playbackBorderColor() lipgloss.Color {
-	switch m.state {
+	switch m.playback.State {
 	case model.StatePlaying:
 		return green
 	case model.StatePaused:
@@ -228,14 +228,14 @@ func (m AppModel) playbackBorderColor() lipgloss.Color {
 }
 
 func (m AppModel) usesWideLayout() bool {
-	return m.width >= 120 && m.showQueue && !m.isPickingFolder && !m.eqActive
+	return m.view.Width >= 120 && m.view.ShowQueue && !m.browser.Picking && !m.equalizer.Active
 }
 func (m AppModel) nowPlayingContentWidth() int {
 	if m.usesWideLayout() {
-		return max(24, (m.width-3)/2-6)
+		return max(24, (m.view.Width-3)/2-6)
 	}
-	if m.width > 0 {
-		return max(24, min(100, m.width-14))
+	if m.view.Width > 0 {
+		return max(24, min(100, m.view.Width-14))
 	}
 	return 70
 }
@@ -246,7 +246,7 @@ func (m AppModel) queueTitleWidth() int {
 
 func (m AppModel) renderQueueCard() string {
 	var content strings.Builder
-	if m.isFiltering {
+	if m.filter.Active {
 		content.WriteString(m.renderFilterBar())
 		content.WriteString("\n")
 		content.WriteString(m.renderSuggestions())
@@ -273,7 +273,7 @@ func (m AppModel) renderEQPanel() string {
 		label := labels[i]
 		style := lipgloss.NewStyle().Foreground(foreground)
 		barStyle := lipgloss.NewStyle().Foreground(cyan)
-		if i == m.eqCursor {
+		if i == m.equalizer.Cursor {
 			label = ">" + label[1:]
 			style = lipgloss.NewStyle().Bold(true).Foreground(pink)
 			barStyle = lipgloss.NewStyle().Foreground(pink)
@@ -303,39 +303,39 @@ func (m AppModel) renderPlaylistPanel() string {
 
 	titleWidth := m.queueTitleWidth()
 
-	if m.isFiltering {
-		if m.filteredIndices == nil || len(m.filteredIndices) == 0 {
+	if m.filter.Active {
+		if m.filter.FilteredIndices == nil || len(m.filter.FilteredIndices) == 0 {
 			builder.WriteString(lipgloss.NewStyle().Foreground(comment).Render("  (No hay coincidencias)") + "\n")
 			return builder.String()
 		}
 
-		start := max(0, m.filterCursor-3)
-		end := min(len(m.filteredIndices), start+7)
+		start := max(0, m.filter.FilterCursor-3)
+		end := min(len(m.filter.FilteredIndices), start+7)
 
 		if start > 0 {
 			builder.WriteString(lipgloss.NewStyle().Foreground(comment).Render("    " + iconUp + " ...\n"))
 		}
 
 		for idx := start; idx < end; idx++ {
-			i := m.filteredIndices[idx]
+			i := m.filter.FilteredIndices[idx]
 			t, ok := m.playlist.At(i)
 			if !ok {
 				continue
 			}
 			cursor := "   "
-			if idx == m.filterCursor {
+			if idx == m.filter.FilterCursor {
 				cursor = "→  "
 			}
-			builder.WriteString(renderTrackRow(cursor, i, t, i == m.playlist.CurrentIndex(), idx == m.filterCursor, titleWidth))
+			builder.WriteString(renderTrackRow(cursor, i, t, i == m.playlist.CurrentIndex(), idx == m.filter.FilterCursor, titleWidth))
 		}
 
-		if end < len(m.filteredIndices) {
+		if end < len(m.filter.FilteredIndices) {
 			builder.WriteString(lipgloss.NewStyle().Foreground(comment).Render("    " + iconDown + " ...\n"))
 		}
 		return builder.String()
 	}
 
-	start := max(0, m.cursorIndex-3)
+	start := max(0, m.playback.CursorIndex-3)
 	end := min(m.playlist.Length(), start+7)
 
 	if start > 0 {
@@ -348,10 +348,10 @@ func (m AppModel) renderPlaylistPanel() string {
 			continue
 		}
 		cursor := "   "
-		if i == m.cursorIndex {
+		if i == m.playback.CursorIndex {
 			cursor = "→  "
 		}
-		builder.WriteString(renderTrackRow(cursor, i, t, i == m.playlist.CurrentIndex(), i == m.cursorIndex, titleWidth))
+		builder.WriteString(renderTrackRow(cursor, i, t, i == m.playlist.CurrentIndex(), i == m.playback.CursorIndex, titleWidth))
 	}
 
 	if end < m.playlist.Length() {
@@ -362,7 +362,7 @@ func (m AppModel) renderPlaylistPanel() string {
 }
 
 func (m AppModel) renderBrowserPanel() string {
-	header := lipgloss.NewStyle().Bold(true).Foreground(cyan).Render(iconFolder + " Explorador de Carpetas: " + m.browserPath)
+	header := lipgloss.NewStyle().Bold(true).Foreground(cyan).Render(iconFolder + " Explorador de Carpetas: " + m.browser.Path)
 
 	var builder strings.Builder
 	builder.WriteString(header)
@@ -370,15 +370,15 @@ func (m AppModel) renderBrowserPanel() string {
 	builder.WriteString(lipgloss.NewStyle().Foreground(comment).Render("  ←/Retroceso: Subir | →/Enter: Entrar | Espacio: Confirmar Directorio | Esc: Cancelar"))
 	builder.WriteString("\n\n")
 
-	if len(m.browserEntries) == 0 {
+	if len(m.browser.Entries) == 0 {
 		builder.WriteString(lipgloss.NewStyle().Foreground(comment).Render("  (Directorio vacío, sin subcarpetas ni pistas de audio)\n"))
 	}
 
-	start := max(0, m.browserCursor-5)
-	end := min(len(m.browserEntries), start+10)
+	start := max(0, m.browser.Cursor-5)
+	end := min(len(m.browser.Entries), start+10)
 
 	for i := start; i < end; i++ {
-		entry := m.browserEntries[i]
+		entry := m.browser.Entries[i]
 		cursor := "  "
 
 		iconValue := iconFolder
@@ -388,7 +388,7 @@ func (m AppModel) renderBrowserPanel() string {
 			style = style.Foreground(comment)
 		}
 
-		if i == m.browserCursor {
+		if i == m.browser.Cursor {
 			cursor = "→ "
 			style = style.Foreground(pink).Bold(true)
 		}
@@ -426,9 +426,9 @@ func (m AppModel) renderHelpPanel() string {
 
 	var rows []string
 	colsPerRow := 1
-	if m.width > 150 {
+	if m.view.Width > 150 {
 		colsPerRow = 4
-	} else if m.width > 75 {
+	} else if m.view.Width > 75 {
 		colsPerRow = 2
 	}
 
@@ -448,10 +448,10 @@ func (m AppModel) renderHelpPanel() string {
 }
 
 func (m AppModel) renderErrorScreen() string {
-	if m.lastError == nil {
+	if m.playback.LastError == nil {
 		return ""
 	}
 	return lipgloss.NewStyle().Bold(true).Foreground(foreground).Background(red).Padding(1, 2).Render(
-		fmt.Sprintf("CRITICAL ERROR:\n\n%v\n\nEl sistema intentará recuperarse en 5 segundos o presiona 'q' para salir.", m.lastError),
+		fmt.Sprintf("CRITICAL ERROR:\n\n%v\n\nEl sistema intentará recuperarse en 5 segundos o presiona 'q' para salir.", m.playback.LastError),
 	)
 }

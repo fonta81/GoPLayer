@@ -13,7 +13,7 @@ import (
 )
 
 func (m AppModel) Init() tea.Cmd {
-	return tea.Batch(m.scanLibraryCmd(m.musicDir), m.tick())
+	return tea.Batch(m.scanLibraryCmd(m.library.MusicDir), m.tick())
 }
 
 func (m AppModel) tick() tea.Cmd {
@@ -57,13 +57,18 @@ func (m *AppModel) loadBrowserDir(target string) tea.Cmd {
 	if err != nil {
 		return func() tea.Msg { return errorMsg{err} }
 	}
+	resolvedTarget, withinHome := resolveWithinHome(absTarget)
+	if !withinHome {
+		return func() tea.Msg { return errorMsg{err: os.ErrPermission} }
+	}
+	absTarget = resolvedTarget
 
 	entries, err := os.ReadDir(absTarget)
 	if err != nil {
 		return func() tea.Msg { return errorMsg{err} }
 	}
 
-	m.browserPath = absTarget
+	m.browser.Path = absTarget
 	var dirs, files []browserEntry
 	for _, e := range entries {
 		name := e.Name()
@@ -87,15 +92,54 @@ func (m *AppModel) loadBrowserDir(target string) tea.Cmd {
 	sort.Slice(dirs, func(i, j int) bool { return strings.ToLower(dirs[i].name) < strings.ToLower(dirs[j].name) })
 	sort.Slice(files, func(i, j int) bool { return strings.ToLower(files[i].name) < strings.ToLower(files[j].name) })
 
-	m.browserEntries = append(dirs, files...)
-	m.browserCursor = 0
+	m.browser.Entries = append(dirs, files...)
+	m.browser.Cursor = 0
 	return nil
 }
 
 func (m *AppModel) openBrowser(dir string) tea.Cmd {
-	m.isPickingFolder = true
+	m.browser.Picking = true
 	if dir == "" {
 		dir = "."
 	}
+	if resolvedDir, withinHome := resolveWithinHome(dir); withinHome {
+		dir = resolvedDir
+	} else if home, err := os.UserHomeDir(); err == nil {
+		if resolvedHome, withinHome := resolveWithinHome(home); withinHome {
+			dir = resolvedHome
+		}
+	}
 	return m.loadBrowserDir(dir)
+}
+
+func resolveWithinHome(target string) (string, bool) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", false
+	}
+
+	absHome, err := filepath.Abs(home)
+	if err != nil {
+		return "", false
+	}
+	absTarget, err := filepath.Abs(target)
+	if err != nil {
+		return "", false
+	}
+
+	resolvedHome, err := filepath.EvalSymlinks(absHome)
+	if err == nil {
+		absHome = resolvedHome
+	}
+	resolvedTarget, err := filepath.EvalSymlinks(absTarget)
+	if err == nil {
+		absTarget = resolvedTarget
+	}
+
+	rel, err := filepath.Rel(absHome, absTarget)
+	if err != nil {
+		return "", false
+	}
+	withinHome := rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)))
+	return absTarget, withinHome
 }

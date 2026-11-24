@@ -58,16 +58,16 @@ func TestRebuildFilteredIndices(t *testing.T) {
 			for _, track := range tt.tracks {
 				app.playlist.Add(track)
 			}
-			app.filterQuery = tt.query
-			app.suggestionLimit = tt.limit
+			app.filter.Query = tt.query
+			app.filter.SuggestionLimit = tt.limit
 
 			app.rebuildFilteredIndices()
 
-			if !reflect.DeepEqual(app.filteredIndices, tt.wantIndices) {
-				t.Errorf("filtered indices = %v, want %v", app.filteredIndices, tt.wantIndices)
+			if !reflect.DeepEqual(app.filter.FilteredIndices, tt.wantIndices) {
+				t.Errorf("filtered indices = %v, want %v", app.filter.FilteredIndices, tt.wantIndices)
 			}
-			if !reflect.DeepEqual(app.suggestionIndices, tt.wantSuggest) {
-				t.Errorf("suggestion indices = %v, want %v", app.suggestionIndices, tt.wantSuggest)
+			if !reflect.DeepEqual(app.filter.SuggestionIndices, tt.wantSuggest) {
+				t.Errorf("suggestion indices = %v, want %v", app.filter.SuggestionIndices, tt.wantSuggest)
 			}
 		})
 	}
@@ -78,20 +78,20 @@ func TestFilterEnterSelectsHighlightedTrack(t *testing.T) {
 	defer app.Audio.Close()
 	app.playlist.Add(model.Track{Title: "First"})
 	app.playlist.Add(model.Track{Title: "Second"})
-	app.isFiltering = true
-	app.filteredIndices = []int{1}
-	app.filterCursor = 0
+	app.filter.Active = true
+	app.filter.FilteredIndices = []int{1}
+	app.filter.FilterCursor = 0
 
 	updated, cmd := app.handleFilterInput(tea.KeyMsg{Type: tea.KeyEnter})
 	got := updated.(AppModel)
 	if cmd == nil {
 		t.Fatal("expected a command to load the selected track")
 	}
-	if got.isFiltering {
+	if got.filter.Active {
 		t.Fatal("filter mode should close after selecting a result")
 	}
-	if got.cursorIndex != 1 || got.playlist.CurrentIndex() != 1 {
-		t.Fatalf("selected track indices = cursor %d, playlist %d; want 1, 1", got.cursorIndex, got.playlist.CurrentIndex())
+	if got.playback.CursorIndex != 1 || got.playlist.CurrentIndex() != 1 {
+		t.Fatalf("selected track indices = cursor %d, playlist %d; want 1, 1", got.playback.CursorIndex, got.playlist.CurrentIndex())
 	}
 }
 
@@ -99,39 +99,39 @@ func TestSearchCacheInvalidatesWhenPlaylistChanges(t *testing.T) {
 	app := NewAppModel("")
 	defer app.Audio.Close()
 	app.playlist.Add(model.Track{Title: "First"})
-	app.filterQuery = "first"
+	app.filter.Query = "first"
 	app.rebuildFilteredIndices()
 
 	app.playlist.Add(model.Track{Title: "Second"})
-	app.filterQuery = "second"
+	app.filter.Query = "second"
 	app.rebuildFilteredIndices()
-	if !reflect.DeepEqual(app.filteredIndices, []int{1}) {
-		t.Fatalf("indices after adding a track = %v, want [1]", app.filteredIndices)
+	if !reflect.DeepEqual(app.filter.FilteredIndices, []int{1}) {
+		t.Fatalf("indices after adding a track = %v, want [1]", app.filter.FilteredIndices)
 	}
 
 	app.playlist.Remove(0)
-	app.filterQuery = "first"
+	app.filter.Query = "first"
 	app.rebuildFilteredIndices()
-	if len(app.filteredIndices) != 0 {
-		t.Fatalf("indices after removing a track = %v, want no matches", app.filteredIndices)
+	if len(app.filter.FilteredIndices) != 0 {
+		t.Fatalf("indices after removing a track = %v, want no matches", app.filter.FilteredIndices)
 	}
 }
 
 func TestPlaybackPositionIgnoresStaleSession(t *testing.T) {
 	app := NewAppModel("")
 	defer app.Audio.Close()
-	app.state = model.StatePlaying
-	app.elapsed = 3 * time.Second
-	app.totalTime = 10 * time.Second
+	app.playback.State = model.StatePlaying
+	app.playback.Elapsed = 3 * time.Second
+	app.playback.TotalTime = 10 * time.Second
 	sessionID, _ := app.Audio.StartPlaybackSession()
 
 	updated, _ := app.Update(playbackPositionMsg{sessionID: sessionID - 1, position: 8 * time.Second})
-	if got := updated.(AppModel).elapsed; got != 3*time.Second {
+	if got := updated.(AppModel).playback.Elapsed; got != 3*time.Second {
 		t.Fatalf("elapsed for stale session = %v, want 3s", got)
 	}
 
 	updated, _ = app.Update(playbackPositionMsg{sessionID: sessionID, position: 8 * time.Second})
-	if got := updated.(AppModel).elapsed; got != 8*time.Second {
+	if got := updated.(AppModel).playback.Elapsed; got != 8*time.Second {
 		t.Fatalf("elapsed for active session = %v, want 8s", got)
 	}
 }
@@ -142,7 +142,7 @@ func BenchmarkRebuildFilteredIndices(b *testing.B) {
 	for i := range 1000 {
 		app.playlist.Add(model.Track{Title: fmt.Sprintf("Track %04d - Example Song", i), Artist: fmt.Sprintf("Artist %02d", i%50)})
 	}
-	app.filterQuery = "track 042 artist"
+	app.filter.Query = "track 042 artist"
 
 	b.ReportAllocs()
 	b.ResetTimer()

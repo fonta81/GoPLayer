@@ -37,18 +37,19 @@ GoPlayer brings a modern, sleek audio playback experience directly to your termi
 .
 ├── cmd
 │   └── goplayer
-│       └── main.go       # Entry point
+│       └── main.go             # Entry point
 ├── internal
 │   └── player
-│       ├── app.go        # UI/Application model for the player
-│       ├── audio.go      # Audio engine (Beep)
-│       ├── config.go     # Persistent configuration management
-│       ├── constants.go  # Colors, constants & styles
-│       ├── models.go     # Data structures (Track, Playlist, etc.)
-│       ├── root.go       # Screen router (Menu <-> Player)
-│       └── utils.go      # Helper functions & metadata extraction
-├── menu
-│   └── menu.go           # Main menu TUI model
+│       ├── audio               # Playback engine and controls (Beep)
+│       ├── config              # Persistent configuration management
+│       ├── eq                  # Five-band equalizer
+│       ├── format              # Audio format helpers
+│       ├── library             # Directory scanning and metadata extraction
+│       ├── model               # Tracks, playlists, and playback state
+│       └── tui                 # Bubble Tea models, input, updates, and views
+├── menu                        # Main menu TUI model and tests
+├── test_music                  # Small audio fixtures for tests
+├── .goreleaser.yml             # GoReleaser build and release configuration
 ├── flake.nix             # Nix development environment flake
 └── flake.lock
 ```
@@ -72,7 +73,7 @@ GoPlayer brings a modern, sleek audio playback experience directly to your termi
 
 Before running GoPlayer, ensure you have the following installed on your system:
 
-- **Go** (version 1.22 or higher recommended for modern range syntax)
+- **Go** (version 1.26.5 or higher, matching `go.mod`)
 - System audio development libraries (e.g. `alsa-lib` / `pkg-config` on Linux if building with CGO audio backends). Alternatively, use **Nix**.
 
 ---
@@ -83,8 +84,8 @@ Before running GoPlayer, ensure you have the following installed on your system:
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/fonta81/Reproductor-go.git
-   cd Reproductor-go
+   git clone https://github.com/fonta81/GoPLayer.git
+   cd GoPLayer
    ```
 
 2. **Install Go dependencies**:
@@ -134,6 +135,8 @@ go run ./cmd/goplayer -dir /path/to/your/music
 | `↑` / `k` | Move selection up |
 | `↓` / `j` | Move selection down |
 | `Enter` / `Space` | Select menu option |
+| `1`–`7` | Select a menu option directly |
+| `p` / `Esc` | Open the full player view |
 | `q` / `Ctrl+C` | Quit |
 
 ### Playback Screen
@@ -165,6 +168,7 @@ go run ./cmd/goplayer -dir /path/to/your/music
 | `-` | Decrease volume |
 | `m` | Toggle Mute |
 | `s` | Toggle Shuffle mode |
+| `r` | Cycle Repeat mode (Off → One → All) |
 | `e` | Open/close Equalizer panel |
 
 #### Equalizer Panel (when `e` is active)
@@ -175,7 +179,6 @@ go run ./cmd/goplayer -dir /path/to/your/music
 | `0` | Reset selected band |
 | `x` | Toggle EQ on/off (bypass) |
 | `Esc` / `e` | Close panel and save settings |
-| `r` | Cycle Repeat mode (Off → One → All) |
 
 ### Directory Browser (Active Mode)
 | Key | Action |

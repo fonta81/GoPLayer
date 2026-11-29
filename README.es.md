@@ -1,6 +1,6 @@
 # GoPlayer
 
-[Leer en inglés](readme.md)
+[Leer en inglés](README.md)
 
 > Un reproductor de música TUI (Interfaz de Usuario de Terminal) completo, escrito en Go y potenciado por **Bubble Tea**, **Lipgloss** y **Beep**.
 
@@ -37,18 +37,19 @@ GoPlayer ofrece una experiencia de reproducción de audio moderna y elegante dir
 .
 ├── cmd
 │   └── goplayer
-│       └── main.go       # Punto de entrada
+│       └── main.go             # Punto de entrada
 ├── internal
 │   └── player
-│       ├── app.go        # Modelo de UI/Aplicación del reproductor
-│       ├── audio.go      # Motor de audio (Beep)
-│       ├── config.go     # Gestión de configuración persistente
-│       ├── constants.go  # Constantes, colores y estilos
-│       ├── models.go     # Estructuras de datos (Track, Playlist, etc.)
-│       ├── root.go       # Enrutador de pantallas (Menú <-> Reproductor)
-│       └── utils.go      # Funciones auxiliares y extracción de metadatos
-├── menu
-│   └── menu.go           # Modelo TUI del menú principal
+│       ├── audio               # Motor de reproducción y controles (Beep)
+│       ├── config              # Gestión de configuración persistente
+│       ├── eq                  # Ecualizador de cinco bandas
+│       ├── format              # Utilidades de formatos de audio
+│       ├── library             # Escaneo de directorios y extracción de metadatos
+│       ├── model               # Pistas, listas y estado de reproducción
+│       └── tui                 # Modelos, entrada, actualizaciones y vistas de Bubble Tea
+├── menu                        # Modelo y pruebas TUI del menú principal
+├── test_music                  # Archivos de audio pequeños para pruebas
+├── .goreleaser.yml             # Configuración de compilación y publicación
 ├── flake.nix             # Flake para entorno de desarrollo en Nix
 └── flake.lock
 ```
@@ -72,7 +73,7 @@ GoPlayer ofrece una experiencia de reproducción de audio moderna y elegante dir
 
 Antes de ejecutar GoPlayer, asegúrate de tener instalado en tu sistema:
 
-- **Go** (se recomienda la versión 1.22 o superior para la sintaxis moderna de rangos)
+- **Go** (versión 1.26.5 o superior, según `go.mod`)
 - Librerías de desarrollo de audio del sistema (ej. `alsa-lib` / `pkg-config` en Linux si se compila con soporte de audio CGO). Como alternativa, puedes usar **Nix**.
 
 ---
@@ -83,8 +84,8 @@ Antes de ejecutar GoPlayer, asegúrate de tener instalado en tu sistema:
 
 1. **Clona el repositorio**:
    ```bash
-   git clone https://github.com/fonta81/Reproductor-go.git
-   cd Reproductor-go
+   git clone https://github.com/fonta81/GoPLayer.git
+   cd GoPLayer
    ```
 
 2. **Instala las dependencias de Go**:
@@ -134,6 +135,8 @@ go run ./cmd/goplayer -dir /ruta/a/tu/musica
 | `↑` / `k` | Mover selección hacia arriba |
 | `↓` / `j` | Mover selección hacia abajo |
 | `Enter` / `Space` | Seleccionar opción del menú |
+| `1`–`7` | Seleccionar una opción directamente |
+| `p` / `Esc` | Abrir la vista completa del reproductor |
 | `q` / `Ctrl+C` | Salir |
 
 ### Pantalla de Reproducción
@@ -165,6 +168,7 @@ go run ./cmd/goplayer -dir /ruta/a/tu/musica
 | `-` | Bajar volumen |
 | `m` | Alternar Mute |
 | `s` | Alternar modo Aleatorio |
+| `r` | Ciclar modo de Repetición (Desactivado → Una → Todo) |
 | `e` | Abrir/cerrar panel del Ecualizador |
 
 #### Panel del Ecualizador (con `e` activo)
@@ -175,7 +179,6 @@ go run ./cmd/goplayer -dir /ruta/a/tu/musica
 | `0` | Resetear banda seleccionada |
 | `x` | Activar/desactivar EQ (bypass) |
 | `Esc` / `e` | Cerrar panel y guardar ajustes |
-| `r` | Ciclar modo de Repetición (Desactivado → Una → Todo) |
 
 ### Explorador de Directorios (Modo Activo)
 | Tecla | Acción |

@@ -6,14 +6,15 @@ import (
 )
 
 type Playlist struct {
-	tracks          []Track
-	current         int
-	shuffle         bool
-	repeat          RepeatMode
-	shuffleOrder    []int
-	shuffleIdx      int
-	shuffleStartIdx int
-	revision        uint64
+	tracks              []Track
+	current             int
+	shuffle             bool
+	repeat              RepeatMode
+	shuffleOrder        []int
+	shuffleIdx          int
+	shuffleStartIdx     int
+	shuffleBacktracking bool
+	revision            uint64
 }
 
 func NewPlaylist() *Playlist {
@@ -35,6 +36,7 @@ func (p *Playlist) Remove(index int) {
 	if !p.isValidIndex(index) {
 		return
 	}
+	p.shuffleBacktracking = false
 	p.tracks = append(p.tracks[:index], p.tracks[index+1:]...)
 	p.revision++
 	if p.shuffle {
@@ -59,6 +61,7 @@ func (p *Playlist) Clear() {
 	p.shuffleOrder = nil
 	p.shuffleIdx = 0
 	p.shuffleStartIdx = 0
+	p.shuffleBacktracking = false
 }
 
 func (p *Playlist) Current() (Track, bool) {
@@ -109,8 +112,15 @@ func (p *Playlist) Next() (Track, bool) {
 			}
 		}
 		nextIdx := (p.shuffleIdx + 1) % len(p.shuffleOrder)
-		if p.repeat == RepeatOff && nextIdx == p.shuffleStartIdx {
-			return Track{}, false
+		if nextIdx == p.shuffleStartIdx {
+			if p.shuffleBacktracking {
+				p.shuffleBacktracking = false
+			} else if p.repeat == RepeatOff {
+				return Track{}, false
+			} else {
+				p.reshuffleAfterCycle()
+				nextIdx = (p.shuffleIdx + 1) % len(p.shuffleOrder)
+			}
 		}
 		p.shuffleIdx = nextIdx
 		p.current = p.shuffleOrder[p.shuffleIdx]
@@ -135,6 +145,9 @@ func (p *Playlist) Previous() (Track, bool) {
 		if len(p.shuffleOrder) == 0 {
 			return Track{}, false
 		}
+		if p.shuffleIdx == p.shuffleStartIdx {
+			p.shuffleBacktracking = true
+		}
 		p.shuffleIdx--
 		if p.shuffleIdx < 0 {
 			p.shuffleIdx = len(p.shuffleOrder) - 1
@@ -158,6 +171,7 @@ func (p *Playlist) JumpTo(index int) bool {
 		p.shuffleIdx = p.findInShuffleOrder(index)
 		p.shuffleStartIdx = p.shuffleIdx
 	}
+	p.shuffleBacktracking = false
 	return true
 }
 
@@ -169,6 +183,7 @@ func (p *Playlist) ToggleShuffle() {
 		p.shuffleOrder = nil
 		p.shuffleIdx = 0
 		p.shuffleStartIdx = 0
+		p.shuffleBacktracking = false
 	}
 }
 
@@ -200,12 +215,45 @@ func (p *Playlist) regenerateShuffle() {
 	for i := range n {
 		p.shuffleOrder[i] = i
 	}
-	for i := n - 1; i > 0; i-- {
-		j := rand.Intn(i + 1)
-		p.shuffleOrder[i], p.shuffleOrder[j] = p.shuffleOrder[j], p.shuffleOrder[i]
-	}
+	shuffleIndices(p.shuffleOrder)
 	p.shuffleIdx = p.findInShuffleOrder(p.current)
 	p.shuffleStartIdx = p.shuffleIdx
+	p.shuffleBacktracking = false
+}
+
+func shuffleIndices(indices []int) {
+	for i := len(indices) - 1; i > 0; i-- {
+		j := rand.Intn(i + 1)
+		indices[i], indices[j] = indices[j], indices[i]
+	}
+}
+
+func (p *Playlist) reshuffleAfterCycle() {
+	n := len(p.tracks)
+	if n == 0 {
+		return
+	}
+
+	previousCycle := make([]int, n)
+	for i := range n {
+		previousCycle[i] = p.shuffleOrder[(p.shuffleStartIdx+i)%n]
+	}
+
+	p.shuffleOrder = make([]int, 0, n)
+	for i := range n {
+		if i != p.current {
+			p.shuffleOrder = append(p.shuffleOrder, i)
+		}
+	}
+	shuffleIndices(p.shuffleOrder)
+
+	if n > 2 && p.shuffleOrder[0] == previousCycle[0] {
+		p.shuffleOrder[0], p.shuffleOrder[1] = p.shuffleOrder[1], p.shuffleOrder[0]
+	}
+	p.shuffleOrder = append(p.shuffleOrder, p.current)
+	p.shuffleIdx = n - 1
+	p.shuffleStartIdx = 0
+	p.shuffleBacktracking = false
 }
 
 func (p *Playlist) rebuildShuffleAfterRemove(removedIndex int) {

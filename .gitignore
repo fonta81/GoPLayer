@@ -6,3 +6,4 @@ reproductor
 dist/
 /docs/superpowers
 /.worktrees
+/.github/copilot-instructions.md

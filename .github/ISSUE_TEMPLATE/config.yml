@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Usage and setup questions
+    url: https://github.com/fonta81/Reproductor-go#usage
+    about: Check the README for installation, keybindings, and configuration before opening an issue.
+  - name: Contributing guide
+    url: https://github.com/fonta81/Reproductor-go/blob/master/CONTRIBUTING.md
+    about: Read how to set up the project, run the tests, and submit a pull request.

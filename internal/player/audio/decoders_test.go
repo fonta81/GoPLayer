@@ -80,3 +80,24 @@ func TestOpenStreamerRejectsInvalidOpus(t *testing.T) {
 		t.Fatal("openStreamer accepted an invalid .opus file")
 	}
 }
+
+func TestOpenStreamerRejectsCorruptOggOpus(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "sample.opus"))
+	if err != nil {
+		t.Fatalf("read opus fixture: %v", err)
+	}
+	if len(data) < 500 {
+		t.Fatalf("opus fixture too small: %d bytes", len(data))
+	}
+	path := filepath.Join(t.TempDir(), "corrupt.ogg")
+	if err := os.WriteFile(path, data[:450], 0o644); err != nil {
+		t.Fatalf("write corrupt ogg: %v", err)
+	}
+	_, _, err = openStreamer(path)
+	if err == nil {
+		t.Fatal("openStreamer accepted a corrupt Ogg Opus file")
+	}
+	if !strings.Contains(err.Error(), "calcular duración de Opus") {
+		t.Fatalf("error = %v, want Opus length failure (no Vorbis fallback)", err)
+	}
+}

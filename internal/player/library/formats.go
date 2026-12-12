@@ -10,6 +10,7 @@ var SupportedAudioExtensions = map[string]bool{
 	".wav":  true,
 	".flac": true,
 	".ogg":  true,
+	".opus": true,
 }
 
 func IsSupportedAudio(path string) bool {

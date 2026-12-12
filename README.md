@@ -14,7 +14,7 @@ GoPlayer brings a modern, sleek audio playback experience directly to your termi
 - **Interactive Main Menu**: Intuitive main menu to trigger actions (Play track, Pause/Stop, Next/Previous song, Music library, Settings, Quit).
 - **Dynamic File Explorer**: Built-in visual directory picker (`o` / `ctrl+o` or via menu) allowing you to browse subfolders and change your music directory on the fly (confined securely to your user home directory).
 - **Persistent Configuration**: Automatically remembers the last selected music folder in `~/.config/goplayer/config.json`.
-- **Multiple Format Support**: Decodes and plays **MP3**, **WAV**, **FLAC**, and **OGG** audio files seamlessly.
+- **Multiple Format Support**: Decodes and plays **MP3**, **WAV**, **FLAC**, **OGG** (Vorbis and Opus), and **Opus** (`.opus`) audio files seamlessly.
 - **Audio Control & Engine**:
   - Fine-grained volume control with logarithmic scaling, limiter effect, and instant muting.
   - Seeking capability (jump forward/backward by configurable intervals).
@@ -73,7 +73,7 @@ GoPlayer brings a modern, sleek audio playback experience directly to your termi
 
 Before running GoPlayer, ensure you have the following installed on your system:
 
-- **Go** (version 1.26.5 or higher, matching `go.mod`)
+- **Go** (version 1.27 or higher, matching `go.mod`)
 - System audio development libraries (e.g. `alsa-lib` / `pkg-config` on Linux if building with CGO audio backends). Alternatively, use **Nix**.
 
 ---

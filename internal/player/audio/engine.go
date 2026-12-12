@@ -3,19 +3,12 @@ package audio
 import (
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/faiface/beep"
 	"github.com/faiface/beep/effects"
-	"github.com/faiface/beep/flac"
-	"github.com/faiface/beep/mp3"
 	"github.com/faiface/beep/speaker"
-	"github.com/faiface/beep/vorbis"
-	"github.com/faiface/beep/wav"
 	"github.com/fonta81/Reproductor-go/internal/player/config"
 	"github.com/fonta81/Reproductor-go/internal/player/eq"
 	"github.com/fonta81/Reproductor-go/internal/player/model"
@@ -75,32 +68,9 @@ func (ae *AudioEngine) Load(track model.Track) (time.Duration, error) {
 
 	ae.Stop()
 
-	file, err := os.Open(track.Path)
+	streamer, format, err := openStreamer(track.Path)
 	if err != nil {
-		return 0, fmt.Errorf("abrir archivo: %w", err)
-	}
-
-	var streamer beep.StreamSeekCloser
-	var format beep.Format
-	ext := strings.ToLower(filepath.Ext(track.Path))
-
-	switch ext {
-	case ".mp3":
-		streamer, format, err = mp3.Decode(file)
-	case ".wav":
-		streamer, format, err = wav.Decode(file)
-	case ".flac":
-		streamer, format, err = flac.Decode(file)
-	case ".ogg":
-		streamer, format, err = vorbis.Decode(file)
-	default:
-		_ = file.Close()
-		return 0, fmt.Errorf("formato no soportado: %s", ext)
-	}
-
-	if err != nil {
-		_ = file.Close()
-		return 0, fmt.Errorf("error al decodificar %s: %w", track.Path, err)
+		return 0, err
 	}
 
 	realDuration := format.SampleRate.D(streamer.Len())
@@ -108,7 +78,6 @@ func (ae *AudioEngine) Load(track model.Track) (time.Duration, error) {
 	if !ae.isInit {
 		if err := speaker.Init(standardSampleRate, standardSampleRate.N(time.Second/10)); err != nil {
 			_ = streamer.Close()
-			_ = file.Close()
 			return 0, fmt.Errorf("error al inicializar speaker: %w", err)
 		}
 		ae.isInit = true

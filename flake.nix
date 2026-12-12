@@ -25,6 +25,8 @@
               alsa-lib
             ];
 
+            GOTOOLCHAIN = "auto";
+
             shellHook = ''
               echo "Entorno Go listo (bubbletea + oto)"
               go version

@@ -101,3 +101,14 @@ func TestOpenStreamerRejectsCorruptOggOpus(t *testing.T) {
 		t.Fatalf("error = %v, want Opus length failure (no Vorbis fallback)", err)
 	}
 }
+
+func TestOpenStreamerNonZeroGranuleOpus(t *testing.T) {
+	path := writeNonZeroOffsetOpus(t, "sample.opus")
+	streamer, format := openDecoderFixture(t, path)
+	if format.SampleRate != 48000 {
+		t.Fatalf("SampleRate = %d, want 48000", format.SampleRate)
+	}
+	if streamer.Len() != 24648 {
+		t.Fatalf("Len() = %d, want 24648", streamer.Len())
+	}
+}

@@ -24,6 +24,7 @@ type opusStreamer struct {
 	pendingN int
 	err      error
 	closed   bool
+	seekable bool
 }
 
 func newOpusStreamer(file *os.File) (beep.StreamSeekCloser, beep.Format, error) {
@@ -32,12 +33,21 @@ func newOpusStreamer(file *os.File) (beep.StreamSeekCloser, beep.Format, error) 
 		return nil, beep.Format{}, err
 	}
 
+	info := dec.Info()
+	seekable := true
 	length, err := dec.Length()
 	if err != nil {
-		return nil, beep.Format{}, fmt.Errorf("calcular duración de Opus: %w", err)
+		if !errors.Is(err, oggopus.ErrSeekUnsupported) {
+			return nil, beep.Format{}, fmt.Errorf("calcular duración de Opus: %w", err)
+		}
+		seekable = false
+		length, err = opusSequentialLength(file, info.PreSkip)
+		if err != nil {
+			return nil, beep.Format{}, fmt.Errorf("calcular duración de Opus: %w", err)
+		}
 	}
 
-	channels := dec.Info().Channels
+	channels := info.Channels
 	if channels != 1 && channels != 2 {
 		return nil, beep.Format{}, fmt.Errorf("opus con %d canales no soportado", channels)
 	}
@@ -48,6 +58,7 @@ func newOpusStreamer(file *os.File) (beep.StreamSeekCloser, beep.Format, error) 
 		channels: channels,
 		length:   int(length),
 		pcm:      make([]byte, 0, 4096),
+		seekable: seekable,
 	}
 	format := beep.Format{SampleRate: opusSampleRate, NumChannels: 2, Precision: 2}
 	return streamer, format, nil

@@ -1,11 +1,13 @@
 package audio
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/faiface/beep"
+	"github.com/tphakala/go-opus/opus"
 )
 
 func openOpusFixture(t *testing.T, name string) (beep.StreamSeekCloser, beep.Format) {
@@ -121,5 +123,100 @@ func TestOpusStreamerCloseIsIdempotent(t *testing.T) {
 	}
 	if err := streamer.Close(); err != nil {
 		t.Fatalf("second Close: %v", err)
+	}
+}
+
+// writeNonZeroOffsetOpus copies a fixture and rewrites the granule of its first
+// audio page (page index 2) to sum+24, recomputing the page CRC.
+func writeNonZeroOffsetOpus(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatalf("read fixture: %v", err)
+	}
+	off := 0
+	for page := 0; ; page++ {
+		if off+27 > len(data) || string(data[off:off+4]) != "OggS" {
+			t.Fatalf("no Ogg page %d at offset %d", page, off)
+		}
+		nseg := int(data[off+26])
+		hdrEnd := off + 27 + nseg
+		bodyLen := 0
+		for _, l := range data[off+27 : hdrEnd] {
+			bodyLen += int(l)
+		}
+		pageEnd := hdrEnd + bodyLen
+		if pageEnd > len(data) {
+			t.Fatalf("truncated fixture page %d", page)
+		}
+		if page == 2 {
+			pos, pkt, sum := hdrEnd, []byte{}, int64(0)
+			for _, l := range data[off+27 : hdrEnd] {
+				pkt = append(pkt, data[pos:pos+int(l)]...)
+				pos += int(l)
+				if l < 255 {
+					n, err := opus.PacketDuration(pkt)
+					if err != nil {
+						t.Fatalf("packet duration: %v", err)
+					}
+					sum += int64(n)
+					pkt = pkt[:0]
+				}
+			}
+			binary.LittleEndian.PutUint64(data[off+6:off+14], uint64(sum+24))
+			for i := off + 22; i < off+26; i++ {
+				data[i] = 0
+			}
+			binary.LittleEndian.PutUint32(data[off+22:off+26], oggCRC(data[off:pageEnd]))
+			break
+		}
+		off = pageEnd
+	}
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+	return path
+}
+
+func TestNewOpusStreamerNonZeroGranuleLength(t *testing.T) {
+	path := writeNonZeroOffsetOpus(t, "sample.opus")
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatalf("open fixture: %v", err)
+	}
+	streamer, format, err := newOpusStreamer(f)
+	if err != nil {
+		t.Fatalf("newOpusStreamer: %v", err)
+	}
+	t.Cleanup(func() { _ = streamer.Close() })
+	if format.SampleRate != 48000 || format.NumChannels != 2 {
+		t.Fatalf("format = %+v, want 48000 Hz, 2 channels", format)
+	}
+	if got, want := streamer.Len(), 24648; got != want {
+		t.Fatalf("Len() = %d, want %d", got, want)
+	}
+	buf := make([][2]float64, 512)
+	total := 0
+	for {
+		n, ok := streamer.Stream(buf)
+		total += n
+		if !ok {
+			break
+		}
+	}
+	if total != streamer.Len() {
+		t.Fatalf("decoded %d samples, want Len() = %d", total, streamer.Len())
+	}
+}
+
+func TestScanOpusLengthRejectsZeroOffsetStream(t *testing.T) {
+	f, err := os.Open(filepath.Join("testdata", "sample.opus"))
+	if err != nil {
+		t.Fatalf("open fixture: %v", err)
+	}
+	defer f.Close()
+	if _, err := scanOpusLength(f); err == nil {
+		t.Fatal("scanOpusLength accepted a stream without a positive initial offset")
 	}
 }

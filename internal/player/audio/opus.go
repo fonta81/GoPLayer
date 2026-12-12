@@ -130,6 +130,9 @@ func (s *opusStreamer) Position() int {
 
 func (s *opusStreamer) Seek(p int) error {
 	p = max(0, min(p, s.length))
+	if !s.seekable {
+		return s.seekSequential(p)
+	}
 	position, err := s.dec.SeekToSample(int64(p))
 	if err != nil {
 		return err
@@ -137,6 +140,28 @@ func (s *opusStreamer) Seek(p int) error {
 	s.pos = int(position)
 	s.pendingN = 0
 	return nil
+}
+
+func (s *opusStreamer) seekSequential(p int) error {
+	if _, err := s.file.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if err := s.dec.Reset(s.file); err != nil {
+		return err
+	}
+	s.pos = 0
+	s.pendingN = 0
+	s.err = nil
+
+	scratch := make([][2]float64, 4096)
+	for s.pos < p {
+		want := min(p-s.pos, len(scratch))
+		n, ok := s.Stream(scratch[:want])
+		if n == 0 || !ok {
+			break
+		}
+	}
+	return s.err
 }
 
 func (s *opusStreamer) Close() error {

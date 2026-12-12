@@ -220,3 +220,46 @@ func TestScanOpusLengthRejectsZeroOffsetStream(t *testing.T) {
 		t.Fatal("scanOpusLength accepted a stream without a positive initial offset")
 	}
 }
+
+func TestOpusStreamerNonZeroGranuleSeek(t *testing.T) {
+	path := writeNonZeroOffsetOpus(t, "sample.opus")
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatalf("open fixture: %v", err)
+	}
+	streamer, _, err := newOpusStreamer(f)
+	if err != nil {
+		t.Fatalf("newOpusStreamer: %v", err)
+	}
+	t.Cleanup(func() { _ = streamer.Close() })
+
+	ref := make([][2]float64, streamer.Len())
+	n := 0
+	for n < len(ref) {
+		got, ok := streamer.Stream(ref[n:])
+		n += got
+		if !ok {
+			break
+		}
+	}
+	if n != len(ref) {
+		t.Fatalf("sequential decode = %d samples, want %d", n, len(ref))
+	}
+
+	if err := streamer.Seek(12000); err != nil {
+		t.Fatalf("Seek(12000): %v", err)
+	}
+	if streamer.Position() != 12000 {
+		t.Fatalf("Position() = %d, want 12000", streamer.Position())
+	}
+	buf := make([][2]float64, 512)
+	n, ok := streamer.Stream(buf)
+	if !ok || n == 0 {
+		t.Fatalf("Stream() after seek = %d, %v; want audio", n, ok)
+	}
+	for i := range buf[:n] {
+		if buf[i] != ref[12000+i] {
+			t.Fatalf("sample %d = %v, want %v", 12000+i, buf[i], ref[12000+i])
+		}
+	}
+}

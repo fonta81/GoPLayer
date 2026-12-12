@@ -14,7 +14,7 @@ GoPlayer ofrece una experiencia de reproducción de audio moderna y elegante dir
 - **Menú Principal Interactivo**: Menú principal intuitivo para iniciar acciones (Reproducir pista, Pausar/Detener, Siguiente/Anterior canción, Biblioteca musical, Configuración y Salir).
 - **Explorador de Archivos Dinámico**: Selector visual de directorios integrado (`o` / `ctrl+o` o desde el menú) que permite explorar subcarpetas y cambiar el directorio de música sobre la marcha (restringido de forma segura dentro del directorio de usuario `$HOME`).
 - **Configuración Persistente**: Recuerda automáticamente la última carpeta seleccionada guardándola en `~/.config/goplayer/config.json`.
-- **Soporte para Múltiples Formatos**: Decodifica y reproduce archivos de audio **MP3**, **WAV**, **FLAC** y **OGG** sin problemas.
+- **Soporte para Múltiples Formatos**: Decodifica y reproduce archivos de audio **MP3**, **WAV**, **FLAC**, **OGG** (Vorbis y Opus) y **Opus** (`.opus`) sin problemas.
 - **Control de Audio y Motor**:
   - Control de volumen preciso con escala logarítmica, efecto limitador y silenciado instantáneo.
   - Capacidad de búsqueda (saltar hacia adelante/atrás mediante intervalos configurables).
@@ -73,7 +73,7 @@ GoPlayer ofrece una experiencia de reproducción de audio moderna y elegante dir
 
 Antes de ejecutar GoPlayer, asegúrate de tener instalado en tu sistema:
 
-- **Go** (versión 1.26.5 o superior, según `go.mod`)
+- **Go** (versión 1.27 o superior, según `go.mod`)
 - Librerías de desarrollo de audio del sistema (ej. `alsa-lib` / `pkg-config` en Linux si se compila con soporte de audio CGO). Como alternativa, puedes usar **Nix**.
 
 ---

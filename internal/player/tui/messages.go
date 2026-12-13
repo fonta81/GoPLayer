@@ -13,8 +13,14 @@ type (
 	}
 	playbackEndedMsg    struct{ sessionID int }
 	playbackPositionMsg struct {
-		sessionID int
-		position  time.Duration
+		sessionID  int
+		generation uint64
+		position   time.Duration
+	}
+	seekDoneMsg struct {
+		sessionID  int
+		generation uint64
+		position   time.Duration
 	}
 	tickMsg           time.Time
 	libraryScannedMsg struct {

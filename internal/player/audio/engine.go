@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/faiface/beep"
@@ -42,22 +43,25 @@ func (l *Limiter) Err() error {
 }
 
 type AudioEngine struct {
-	streamer    beep.StreamSeekCloser
-	ctrl        *beep.Ctrl
-	volume      *effects.Volume
-	eq          *eq.Equalizer
-	format      beep.Format
-	isInit      bool
-	sessionID   int
-	cancelChan  chan struct{}
-	sessionMu   sync.Mutex
-	lifecycleMu sync.Mutex
-	playbackMu  sync.Mutex
-	statusMu    sync.RWMutex
-	hasEQ       bool
-	eqEnabled   bool
-	eqGains     [eq.BandCount]float64
-	muted       bool
+	streamer     beep.StreamSeekCloser
+	ctrl         *beep.Ctrl
+	volume       *effects.Volume
+	eq           *eq.Equalizer
+	format       beep.Format
+	isInit       bool
+	sessionID    int
+	cancelChan   chan struct{}
+	sessionMu    sync.Mutex
+	lifecycleMu  sync.Mutex
+	playbackMu   sync.Mutex
+	statusMu     sync.RWMutex
+	seekMu       sync.Mutex
+	lastPosition atomic.Int64
+	streamGen    atomic.Uint64
+	hasEQ        bool
+	eqEnabled    bool
+	eqGains      [eq.BandCount]float64
+	muted        bool
 }
 
 func NewAudioEngine() *AudioEngine { return &AudioEngine{} }
@@ -96,12 +100,15 @@ func (ae *AudioEngine) Load(track model.Track) (time.Duration, error) {
 
 	volume := &effects.Volume{Streamer: eqFilter, Base: math.Pow(10, 1.0/20.0), Volume: 0, Silent: false}
 
+	ae.seekMu.Lock()
 	speaker.Lock()
 	ae.streamer = streamer
 	ae.format = format
 	ae.ctrl = ctrl
 	ae.eq = eqFilter
 	ae.volume = volume
+	ae.lastPosition.Store(0)
+	ae.streamGen.Add(1)
 	ae.statusMu.Lock()
 	ae.hasEQ = true
 	ae.eqEnabled = eqFilter.Enabled
@@ -109,6 +116,7 @@ func (ae *AudioEngine) Load(track model.Track) (time.Duration, error) {
 	ae.muted = volume.Silent
 	ae.statusMu.Unlock()
 	speaker.Unlock()
+	ae.seekMu.Unlock()
 
 	return realDuration, nil
 }
@@ -143,6 +151,7 @@ func (ae *AudioEngine) Stop() {
 	ae.ctrl = nil
 	ae.volume = nil
 	ae.eq = nil
+	ae.lastPosition.Store(0)
 	ae.statusMu.Lock()
 	ae.hasEQ = false
 	ae.eqEnabled = false
@@ -151,9 +160,12 @@ func (ae *AudioEngine) Stop() {
 	ae.statusMu.Unlock()
 	speaker.Unlock()
 
+	ae.seekMu.Lock()
+	ae.streamGen.Add(1)
 	if streamer != nil {
 		_ = streamer.Close()
 	}
+	ae.seekMu.Unlock()
 }
 
 func (ae *AudioEngine) Close() {

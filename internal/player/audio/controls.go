@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -8,6 +9,9 @@ import (
 	"github.com/faiface/beep/speaker"
 	"github.com/fonta81/Reproductor-go/internal/player/eq"
 )
+
+// ErrStaleSeek indica que el stream cambió entre que se pidió el seek y su ejecución.
+var ErrStaleSeek = errors.New("el stream cambió durante el seek")
 
 func (ae *AudioEngine) Pause() {
 	speaker.Lock()
@@ -93,29 +97,82 @@ func (ae *AudioEngine) IsMuted() bool {
 }
 
 func (ae *AudioEngine) Position() time.Duration {
-	speaker.Lock()
-	defer speaker.Unlock()
-	if ae.streamer != nil {
-		return ae.format.SampleRate.D(ae.streamer.Position())
+	if !ae.seekMu.TryLock() {
+		return time.Duration(ae.lastPosition.Load())
 	}
-	return 0
-}
+	defer ae.seekMu.Unlock()
 
-func (ae *AudioEngine) Seek(position time.Duration) error {
 	speaker.Lock()
 	defer speaker.Unlock()
 	if ae.streamer == nil {
+		ae.lastPosition.Store(0)
+		return 0
+	}
+	position := ae.format.SampleRate.D(ae.streamer.Position())
+	ae.lastPosition.Store(int64(position))
+	return position
+}
+
+// StreamGeneration identifica el stream cargado. Cambia cada vez que Load o Stop
+// publican un streamer distinto, para que un seek diferido no se aplique a otra pista.
+func (ae *AudioEngine) StreamGeneration() uint64 {
+	return ae.streamGen.Load()
+}
+
+func (ae *AudioEngine) Seek(position time.Duration) error {
+	return ae.seek(0, position, false)
+}
+
+// SeekInGeneration ejecuta el seek solo si el stream sigue siendo el que tenía gen.
+func (ae *AudioEngine) SeekInGeneration(gen uint64, position time.Duration) error {
+	return ae.seek(gen, position, true)
+}
+
+func (ae *AudioEngine) seek(gen uint64, position time.Duration, checkGen bool) error {
+	ae.seekMu.Lock()
+	defer ae.seekMu.Unlock()
+
+	if checkGen && gen != ae.streamGen.Load() {
+		return ErrStaleSeek
+	}
+
+	speaker.Lock()
+	streamer := ae.streamer
+	format := ae.format
+	ctrl := ae.ctrl
+	if streamer == nil {
+		speaker.Unlock()
 		return fmt.Errorf("no hay stream activo")
 	}
-
-	seeker, ok := ae.streamer.(beep.StreamSeeker)
+	seeker, ok := streamer.(beep.StreamSeeker)
 	if !ok {
+		speaker.Unlock()
 		return fmt.Errorf("formato no permite seek")
 	}
+	prevPaused := ctrl != nil && ctrl.Paused
+	if ctrl != nil {
+		ctrl.Paused = true
+	}
+	speaker.Unlock()
 
-	samples := ae.format.SampleRate.N(position)
-	if err := seeker.Seek(samples); err != nil {
+	samples := format.SampleRate.N(position)
+	ae.lastPosition.Store(int64(position))
+	err := seeker.Seek(samples)
+	ae.restorePause(ctrl, prevPaused)
+
+	if err != nil {
 		return fmt.Errorf("seek fallido: %w", err)
 	}
 	return nil
+}
+
+func (ae *AudioEngine) restorePause(ctrl *beep.Ctrl, prevPaused bool) {
+	if ctrl == nil {
+		return
+	}
+	speaker.Lock()
+	defer speaker.Unlock()
+	if ae.ctrl == ctrl {
+		ctrl.Paused = prevPaused
+	}
 }

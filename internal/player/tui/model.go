@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/charmbracelet/bubbles/progress"
@@ -62,9 +64,15 @@ type LibraryState struct {
 	MusicDir string
 }
 
+type seekTracker struct {
+	mu  sync.Mutex
+	gen atomic.Uint64
+}
+
 type AppModel struct {
 	playlist *model.Playlist
 	Audio    *audio.AudioEngine
+	seek     *seekTracker
 
 	playback  PlaybackUIState
 	view      ViewState
@@ -87,6 +95,7 @@ func NewAppModel(initialDir string) AppModel {
 	return AppModel{
 		playlist: model.NewPlaylist(),
 		Audio:    audio.NewAudioEngine(),
+		seek:     &seekTracker{},
 		playback: PlaybackUIState{
 			State:       model.StateStopped,
 			VolumeLevel: 0,

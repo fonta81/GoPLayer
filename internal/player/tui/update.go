@@ -1,9 +1,11 @@
 package tui
 
 import (
+	"errors"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/fonta81/Reproductor-go/internal/player/audio"
 	"github.com/fonta81/Reproductor-go/internal/player/config"
 	"github.com/fonta81/Reproductor-go/internal/player/model"
 )
@@ -52,12 +54,14 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case playbackPositionMsg:
-		if msg.sessionID == m.Audio.PlaybackSessionID() && m.playback.State == model.StatePlaying {
+		if msg.sessionID == m.Audio.PlaybackSessionID() &&
+			msg.generation == m.seek.gen.Load() &&
+			m.playback.State == model.StatePlaying {
 			m.playback.Elapsed = min(msg.position, m.playback.TotalTime)
 		}
 		return m, nil
 	case seekDoneMsg:
-		if msg.sessionID != m.Audio.PlaybackSessionID() {
+		if msg.sessionID != m.Audio.PlaybackSessionID() || msg.generation != m.seek.gen.Load() {
 			return m, nil
 		}
 		m.playback.Elapsed = min(msg.position, m.playback.TotalTime)
@@ -182,13 +186,27 @@ func (m *AppModel) adjustVolume(delta float64) {
 
 func (m *AppModel) seekTo(position time.Duration) tea.Cmd {
 	position = max(0, min(position, m.playback.TotalTime))
-	audio := m.Audio
-	sessionID := audio.PlaybackSessionID()
+	m.playback.Elapsed = position
+
+	gen := m.seek.gen.Add(1)
+	tracker := m.seek
+	engine := m.Audio
+	sessionID := engine.PlaybackSessionID()
+	streamGen := engine.StreamGeneration()
 	return func() tea.Msg {
-		if err := audio.Seek(position); err != nil {
+		tracker.mu.Lock()
+		defer tracker.mu.Unlock()
+
+		if tracker.gen.Load() != gen || engine.PlaybackSessionID() != sessionID {
+			return nil
+		}
+		if err := engine.SeekInGeneration(streamGen, position); err != nil {
+			if errors.Is(err, audio.ErrStaleSeek) {
+				return nil
+			}
 			return errorMsg{err}
 		}
-		return seekDoneMsg{sessionID: sessionID, position: position}
+		return seekDoneMsg{sessionID: sessionID, generation: gen, position: position}
 	}
 }
 

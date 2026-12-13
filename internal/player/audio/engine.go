@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/faiface/beep"
@@ -42,22 +43,24 @@ func (l *Limiter) Err() error {
 }
 
 type AudioEngine struct {
-	streamer    beep.StreamSeekCloser
-	ctrl        *beep.Ctrl
-	volume      *effects.Volume
-	eq          *eq.Equalizer
-	format      beep.Format
-	isInit      bool
-	sessionID   int
-	cancelChan  chan struct{}
-	sessionMu   sync.Mutex
-	lifecycleMu sync.Mutex
-	playbackMu  sync.Mutex
-	statusMu    sync.RWMutex
-	hasEQ       bool
-	eqEnabled   bool
-	eqGains     [eq.BandCount]float64
-	muted       bool
+	streamer     beep.StreamSeekCloser
+	ctrl         *beep.Ctrl
+	volume       *effects.Volume
+	eq           *eq.Equalizer
+	format       beep.Format
+	isInit       bool
+	sessionID    int
+	cancelChan   chan struct{}
+	sessionMu    sync.Mutex
+	lifecycleMu  sync.Mutex
+	playbackMu   sync.Mutex
+	statusMu     sync.RWMutex
+	seekMu       sync.Mutex
+	lastPosition atomic.Int64
+	hasEQ        bool
+	eqEnabled    bool
+	eqGains      [eq.BandCount]float64
+	muted        bool
 }
 
 func NewAudioEngine() *AudioEngine { return &AudioEngine{} }
@@ -102,6 +105,7 @@ func (ae *AudioEngine) Load(track model.Track) (time.Duration, error) {
 	ae.ctrl = ctrl
 	ae.eq = eqFilter
 	ae.volume = volume
+	ae.lastPosition.Store(0)
 	ae.statusMu.Lock()
 	ae.hasEQ = true
 	ae.eqEnabled = eqFilter.Enabled
@@ -143,6 +147,7 @@ func (ae *AudioEngine) Stop() {
 	ae.ctrl = nil
 	ae.volume = nil
 	ae.eq = nil
+	ae.lastPosition.Store(0)
 	ae.statusMu.Lock()
 	ae.hasEQ = false
 	ae.eqEnabled = false
@@ -152,7 +157,9 @@ func (ae *AudioEngine) Stop() {
 	speaker.Unlock()
 
 	if streamer != nil {
+		ae.seekMu.Lock()
 		_ = streamer.Close()
+		ae.seekMu.Unlock()
 	}
 }
 

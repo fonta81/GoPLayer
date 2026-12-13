@@ -93,29 +93,63 @@ func (ae *AudioEngine) IsMuted() bool {
 }
 
 func (ae *AudioEngine) Position() time.Duration {
-	speaker.Lock()
-	defer speaker.Unlock()
-	if ae.streamer != nil {
-		return ae.format.SampleRate.D(ae.streamer.Position())
+	if !ae.seekMu.TryLock() {
+		return time.Duration(ae.lastPosition.Load())
 	}
-	return 0
-}
+	defer ae.seekMu.Unlock()
 
-func (ae *AudioEngine) Seek(position time.Duration) error {
 	speaker.Lock()
 	defer speaker.Unlock()
 	if ae.streamer == nil {
+		ae.lastPosition.Store(0)
+		return 0
+	}
+	position := ae.format.SampleRate.D(ae.streamer.Position())
+	ae.lastPosition.Store(int64(position))
+	return position
+}
+
+func (ae *AudioEngine) Seek(position time.Duration) error {
+	ae.seekMu.Lock()
+	defer ae.seekMu.Unlock()
+
+	speaker.Lock()
+	streamer := ae.streamer
+	format := ae.format
+	ctrl := ae.ctrl
+	if streamer == nil {
+		speaker.Unlock()
 		return fmt.Errorf("no hay stream activo")
 	}
-
-	seeker, ok := ae.streamer.(beep.StreamSeeker)
+	seeker, ok := streamer.(beep.StreamSeeker)
 	if !ok {
+		speaker.Unlock()
 		return fmt.Errorf("formato no permite seek")
 	}
+	prevPaused := ctrl != nil && ctrl.Paused
+	if ctrl != nil {
+		ctrl.Paused = true
+	}
+	speaker.Unlock()
 
-	samples := ae.format.SampleRate.N(position)
-	if err := seeker.Seek(samples); err != nil {
+	samples := format.SampleRate.N(position)
+	ae.lastPosition.Store(int64(position))
+	err := seeker.Seek(samples)
+	ae.restorePause(ctrl, prevPaused)
+
+	if err != nil {
 		return fmt.Errorf("seek fallido: %w", err)
 	}
 	return nil
+}
+
+func (ae *AudioEngine) restorePause(ctrl *beep.Ctrl, prevPaused bool) {
+	if ctrl == nil {
+		return
+	}
+	speaker.Lock()
+	defer speaker.Unlock()
+	if ae.ctrl == ctrl {
+		ctrl.Paused = prevPaused
+	}
 }

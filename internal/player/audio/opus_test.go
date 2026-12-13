@@ -2,6 +2,8 @@ package audio
 
 import (
 	"encoding/binary"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,9 +12,9 @@ import (
 	"github.com/tphakala/go-opus/opus"
 )
 
-func openOpusFixture(t *testing.T, name string) (beep.StreamSeekCloser, beep.Format) {
+func openOpusPath(t *testing.T, path string) (beep.StreamSeekCloser, beep.Format) {
 	t.Helper()
-	f, err := os.Open(filepath.Join("testdata", name))
+	f, err := os.Open(path)
 	if err != nil {
 		t.Fatalf("open fixture: %v", err)
 	}
@@ -23,6 +25,10 @@ func openOpusFixture(t *testing.T, name string) (beep.StreamSeekCloser, beep.For
 	}
 	t.Cleanup(func() { _ = streamer.Close() })
 	return streamer, format
+}
+
+func openOpusFixture(t *testing.T, name string) (beep.StreamSeekCloser, beep.Format) {
+	return openOpusPath(t, filepath.Join("testdata", name))
 }
 
 func TestNewOpusStreamerFormatAndLength(t *testing.T) {
@@ -261,5 +267,56 @@ func TestOpusStreamerNonZeroGranuleSeek(t *testing.T) {
 		if buf[i] != ref[12000+i] {
 			t.Fatalf("sample %d = %v, want %v", 12000+i, buf[i], ref[12000+i])
 		}
+	}
+}
+
+func TestOpusStreamerNonZeroGranuleSeekForward(t *testing.T) {
+	path := writeNonZeroOffsetOpus(t, "sample.opus")
+
+	refStreamer, _ := openOpusPath(t, path)
+	ref := make([][2]float64, refStreamer.Len())
+	refN := 0
+	for refN < len(ref) {
+		n, ok := refStreamer.Stream(ref[refN:])
+		refN += n
+		if !ok {
+			break
+		}
+	}
+	if refN != len(ref) {
+		t.Fatalf("sequential decode = %d samples, want %d", refN, len(ref))
+	}
+
+	streamer, _ := openOpusPath(t, path)
+	head := make([][2]float64, 1000)
+	if n, ok := streamer.Stream(head); !ok || n != len(head) {
+		t.Fatalf("initial Stream() = %d, %v; want %d", n, ok, len(head))
+	}
+	if err := streamer.Seek(12000); err != nil {
+		t.Fatalf("Seek(12000): %v", err)
+	}
+	if streamer.Position() != 12000 {
+		t.Fatalf("Position() = %d, want 12000", streamer.Position())
+	}
+	buf := make([][2]float64, 512)
+	n, ok := streamer.Stream(buf)
+	if !ok || n == 0 {
+		t.Fatalf("Stream() after forward seek = %d, %v", n, ok)
+	}
+	for i := range buf[:n] {
+		if buf[i] != ref[12000+i] {
+			t.Fatalf("sample %d = %v, want %v", 12000+i, buf[i], ref[12000+i])
+		}
+	}
+}
+
+func TestOpusStreamerSeekPastDecodedEndFails(t *testing.T) {
+	path := writeNonZeroOffsetOpus(t, "sample.opus")
+	streamer, _ := openOpusPath(t, path)
+	s := streamer.(*opusStreamer)
+	s.length += 4800 // simula una duración declarada mayor que lo decodificable
+
+	if err := streamer.Seek(s.length); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("Seek(Len) = %v, want io.ErrUnexpectedEOF", err)
 	}
 }

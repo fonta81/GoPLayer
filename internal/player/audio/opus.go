@@ -78,19 +78,16 @@ func (s *opusStreamer) Stream(samples [][2]float64) (int, bool) {
 
 	total := copy(buf, s.pending[:s.pendingN])
 	s.pendingN = 0
-	eof := false
 
 	for total < len(buf) {
 		n, err := s.dec.Read(buf[total:])
 		total += n
 		if err != nil {
 			if errors.Is(err, io.EOF) {
-				eof = true
-			} else {
-				s.err = err
-				return 0, false
+				break
 			}
-			break
+			s.err = err
+			return 0, false
 		}
 		if n == 0 {
 			break
@@ -114,7 +111,7 @@ func (s *opusStreamer) Stream(samples [][2]float64) (int, bool) {
 	}
 
 	s.pos += frames
-	if frames == 0 && eof {
+	if frames == 0 {
 		return 0, false
 	}
 	return frames, true
@@ -131,6 +128,9 @@ func (s *opusStreamer) Position() int {
 func (s *opusStreamer) Seek(p int) error {
 	p = max(0, min(p, s.length))
 	if !s.seekable {
+		if p >= s.pos && s.err == nil && !s.closed {
+			return s.skipTo(p)
+		}
 		return s.seekSequential(p)
 	}
 	position, err := s.dec.SeekToSample(int64(p))
@@ -139,6 +139,7 @@ func (s *opusStreamer) Seek(p int) error {
 	}
 	s.pos = int(position)
 	s.pendingN = 0
+	s.err = nil
 	return nil
 }
 
@@ -152,7 +153,10 @@ func (s *opusStreamer) seekSequential(p int) error {
 	s.pos = 0
 	s.pendingN = 0
 	s.err = nil
+	return s.skipTo(p)
+}
 
+func (s *opusStreamer) skipTo(p int) error {
 	scratch := make([][2]float64, 4096)
 	for s.pos < p {
 		want := min(p-s.pos, len(scratch))
@@ -161,7 +165,13 @@ func (s *opusStreamer) seekSequential(p int) error {
 			break
 		}
 	}
-	return s.err
+	if s.err != nil {
+		return s.err
+	}
+	if s.pos < p {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
 }
 
 func (s *opusStreamer) Close() error {

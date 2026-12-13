@@ -182,6 +182,33 @@ func TestAudioEngineStopWaitsForSeek(t *testing.T) {
 	}
 }
 
+func TestAudioEngineSeekInGenerationSeeksCurrentStream(t *testing.T) {
+	fake := &fakeSeekStreamer{length: 48000}
+	engine, _ := newFakeEngine(t, fake)
+	gen := engine.StreamGeneration()
+
+	if err := engine.SeekInGeneration(gen, 10*time.Millisecond); err != nil {
+		t.Fatalf("SeekInGeneration: %v", err)
+	}
+	if got := fake.Position(); got != 480 {
+		t.Fatalf("position = %d, want 480", got)
+	}
+}
+
+func TestAudioEngineSeekInGenerationRejectsReplacedStream(t *testing.T) {
+	fake := &fakeSeekStreamer{length: 48000}
+	engine, _ := newFakeEngine(t, fake)
+	gen := engine.StreamGeneration()
+	engine.Stop()
+
+	if err := engine.SeekInGeneration(gen, time.Second); !errors.Is(err, ErrStaleSeek) {
+		t.Fatalf("SeekInGeneration after Stop = %v, want ErrStaleSeek", err)
+	}
+	if got := fake.Position(); got != 0 {
+		t.Fatalf("stale seek moved the stream to %d", got)
+	}
+}
+
 func TestAudioEngineStopCancelsPlaybackWait(t *testing.T) {
 	engine := NewAudioEngine()
 	_, cancel := engine.startPlaybackSession()

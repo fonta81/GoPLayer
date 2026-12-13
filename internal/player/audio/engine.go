@@ -57,6 +57,7 @@ type AudioEngine struct {
 	statusMu     sync.RWMutex
 	seekMu       sync.Mutex
 	lastPosition atomic.Int64
+	streamGen    atomic.Uint64
 	hasEQ        bool
 	eqEnabled    bool
 	eqGains      [eq.BandCount]float64
@@ -99,6 +100,7 @@ func (ae *AudioEngine) Load(track model.Track) (time.Duration, error) {
 
 	volume := &effects.Volume{Streamer: eqFilter, Base: math.Pow(10, 1.0/20.0), Volume: 0, Silent: false}
 
+	ae.seekMu.Lock()
 	speaker.Lock()
 	ae.streamer = streamer
 	ae.format = format
@@ -106,6 +108,7 @@ func (ae *AudioEngine) Load(track model.Track) (time.Duration, error) {
 	ae.eq = eqFilter
 	ae.volume = volume
 	ae.lastPosition.Store(0)
+	ae.streamGen.Add(1)
 	ae.statusMu.Lock()
 	ae.hasEQ = true
 	ae.eqEnabled = eqFilter.Enabled
@@ -113,6 +116,7 @@ func (ae *AudioEngine) Load(track model.Track) (time.Duration, error) {
 	ae.muted = volume.Silent
 	ae.statusMu.Unlock()
 	speaker.Unlock()
+	ae.seekMu.Unlock()
 
 	return realDuration, nil
 }
@@ -156,11 +160,12 @@ func (ae *AudioEngine) Stop() {
 	ae.statusMu.Unlock()
 	speaker.Unlock()
 
+	ae.seekMu.Lock()
+	ae.streamGen.Add(1)
 	if streamer != nil {
-		ae.seekMu.Lock()
 		_ = streamer.Close()
-		ae.seekMu.Unlock()
 	}
+	ae.seekMu.Unlock()
 }
 
 func (ae *AudioEngine) Close() {

@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -8,6 +9,9 @@ import (
 	"github.com/faiface/beep/speaker"
 	"github.com/fonta81/Reproductor-go/internal/player/eq"
 )
+
+// ErrStaleSeek indica que el stream cambió entre que se pidió el seek y su ejecución.
+var ErrStaleSeek = errors.New("el stream cambió durante el seek")
 
 func (ae *AudioEngine) Pause() {
 	speaker.Lock()
@@ -109,9 +113,28 @@ func (ae *AudioEngine) Position() time.Duration {
 	return position
 }
 
+// StreamGeneration identifica el stream cargado. Cambia cada vez que Load o Stop
+// publican un streamer distinto, para que un seek diferido no se aplique a otra pista.
+func (ae *AudioEngine) StreamGeneration() uint64 {
+	return ae.streamGen.Load()
+}
+
 func (ae *AudioEngine) Seek(position time.Duration) error {
+	return ae.seek(0, position, false)
+}
+
+// SeekInGeneration ejecuta el seek solo si el stream sigue siendo el que tenía gen.
+func (ae *AudioEngine) SeekInGeneration(gen uint64, position time.Duration) error {
+	return ae.seek(gen, position, true)
+}
+
+func (ae *AudioEngine) seek(gen uint64, position time.Duration, checkGen bool) error {
 	ae.seekMu.Lock()
 	defer ae.seekMu.Unlock()
+
+	if checkGen && gen != ae.streamGen.Load() {
+		return ErrStaleSeek
+	}
 
 	speaker.Lock()
 	streamer := ae.streamer

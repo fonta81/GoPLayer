@@ -56,6 +56,12 @@ func (m AppModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.playback.Elapsed = min(msg.position, m.playback.TotalTime)
 		}
 		return m, nil
+	case seekDoneMsg:
+		if msg.sessionID != m.Audio.PlaybackSessionID() {
+			return m, nil
+		}
+		m.playback.Elapsed = min(msg.position, m.playback.TotalTime)
+		return m, nil
 	case playbackEndedMsg:
 		if msg.sessionID != m.Audio.PlaybackSessionID() {
 			return m, nil
@@ -176,11 +182,14 @@ func (m *AppModel) adjustVolume(delta float64) {
 
 func (m *AppModel) seekTo(position time.Duration) tea.Cmd {
 	position = max(0, min(position, m.playback.TotalTime))
-	if err := m.Audio.Seek(position); err != nil {
-		return func() tea.Msg { return errorMsg{err} }
+	audio := m.Audio
+	sessionID := audio.PlaybackSessionID()
+	return func() tea.Msg {
+		if err := audio.Seek(position); err != nil {
+			return errorMsg{err}
+		}
+		return seekDoneMsg{sessionID: sessionID, position: position}
 	}
-	m.playback.Elapsed = position
-	return nil
 }
 
 func (m *AppModel) seekForward(seconds int) tea.Cmd {

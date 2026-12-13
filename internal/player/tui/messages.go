@@ -16,6 +16,10 @@ type (
 		sessionID int
 		position  time.Duration
 	}
+	seekDoneMsg struct {
+		sessionID int
+		position  time.Duration
+	}
 	tickMsg           time.Time
 	libraryScannedMsg struct {
 		tracks []model.Track

@@ -31,6 +31,42 @@ func openOpusFixture(t *testing.T, name string) (beep.StreamSeekCloser, beep.For
 	return openOpusPath(t, filepath.Join("testdata", name))
 }
 
+func TestConvertOpusPCM(t *testing.T) {
+	tests := []struct {
+		name     string
+		pcm      []byte
+		channels int
+		want     [][2]float64
+	}{
+		{
+			name:     "stereo order and normalization",
+			pcm:      []byte{0x00, 0x80, 0xff, 0x7f, 0x00},
+			channels: 2,
+			want:     [][2]float64{{-1, float64(32767) / 32768}},
+		},
+		{
+			name:     "mono duplication",
+			pcm:      []byte{0x00, 0x80, 0x00},
+			channels: 1,
+			want:     [][2]float64{{-1, -1}},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			samples := make([][2]float64, 2)
+			if got := convertOpusPCM(tt.pcm, tt.channels, samples); got != len(tt.want) {
+				t.Fatalf("convertOpusPCM() = %d frames, want %d", got, len(tt.want))
+			}
+			for i, want := range tt.want {
+				if samples[i] != want {
+					t.Errorf("sample %d = %v, want %v", i, samples[i], want)
+				}
+			}
+		})
+	}
+}
+
 func TestNewOpusStreamerFormatAndLength(t *testing.T) {
 	streamer, format := openOpusFixture(t, "sample.opus")
 	if format.SampleRate != 48000 || format.NumChannels != 2 || format.Precision != 2 {

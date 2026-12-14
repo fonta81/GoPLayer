@@ -18,6 +18,53 @@ const (
 	oggSegmentMax  = 255
 )
 
+type opusLengthScan struct {
+	packetIndex    int
+	firstAudioPage int
+	firstGranule   int64
+	firstSamples   int64
+	totalSamples   int64
+}
+
+func (s *opusLengthScan) addPacket(packet []byte, pageIndex int, pageGranule int64) error {
+	if s.packetIndex >= 2 {
+		samples, err := opus.PacketDuration(packet)
+		if err != nil {
+			return fmt.Errorf("duración de paquete Opus: %w", err)
+		}
+		if s.firstAudioPage < 0 {
+			s.firstAudioPage = pageIndex
+			s.firstGranule = pageGranule
+		}
+		if pageIndex == s.firstAudioPage {
+			s.firstSamples += int64(samples)
+		}
+		s.totalSamples += int64(samples)
+	}
+	s.packetIndex++
+	return nil
+}
+
+func (s *opusLengthScan) finish(finalGranule int64, eos bool) (int64, error) {
+	if s.firstAudioPage < 0 {
+		return 0, errors.New("archivo Opus sin paquetes de audio")
+	}
+	if finalGranule < 0 {
+		return 0, errors.New("archivo Opus sin posición de granule")
+	}
+	if s.firstGranule <= s.firstSamples {
+		return 0, fmt.Errorf(
+			"posición de granule inicial no soportada: %d para %d muestras",
+			s.firstGranule, s.firstSamples,
+		)
+	}
+	offset := s.firstGranule - s.firstSamples
+	if eos {
+		return finalGranule - offset, nil
+	}
+	return s.totalSamples, nil
+}
+
 // opusSequentialLength returns the samples per channel that sequential decoding
 // yields for an Ogg Opus stream whose granule positions do not start at zero.
 func opusSequentialLength(file *os.File, preSkip int) (int64, error) {
@@ -50,17 +97,13 @@ func scanOpusLength(file *os.File) (int64, error) {
 	br := bufio.NewReader(file)
 
 	var (
-		serial         uint32
-		serialSet      bool
-		packetIndex    int
-		pageIndex      int
-		partial        []byte
-		firstAudioPage = -1
-		firstGranule   int64
-		firstSamples   int64
-		totalSamples   int64
-		finalGranule   = int64(-1)
-		eos            bool
+		serial       uint32
+		serialSet    bool
+		pageIndex    int
+		partial      []byte
+		lengthScan   = opusLengthScan{firstAudioPage: -1}
+		finalGranule = int64(-1)
+		eos          bool
 	)
 
 	for {
@@ -90,21 +133,9 @@ func scanOpusLength(file *os.File) (int64, error) {
 			if seg == oggSegmentMax {
 				continue
 			}
-			if packetIndex >= 2 {
-				samples, err := opus.PacketDuration(partial)
-				if err != nil {
-					return 0, fmt.Errorf("duración de paquete Opus: %w", err)
-				}
-				if firstAudioPage < 0 {
-					firstAudioPage = pageIndex
-					firstGranule = granule
-				}
-				if pageIndex == firstAudioPage {
-					firstSamples += int64(samples)
-				}
-				totalSamples += int64(samples)
+			if err := lengthScan.addPacket(partial, pageIndex, granule); err != nil {
+				return 0, err
 			}
-			packetIndex++
 			partial = partial[:0]
 		}
 		pageIndex++
@@ -113,23 +144,7 @@ func scanOpusLength(file *os.File) (int64, error) {
 	if !serialSet {
 		return 0, errors.New("archivo Opus sin páginas Ogg")
 	}
-	if firstAudioPage < 0 {
-		return 0, errors.New("archivo Opus sin paquetes de audio")
-	}
-	if finalGranule < 0 {
-		return 0, errors.New("archivo Opus sin posición de granule")
-	}
-	if firstGranule <= firstSamples {
-		return 0, fmt.Errorf(
-			"posición de granule inicial no soportada: %d para %d muestras",
-			firstGranule, firstSamples,
-		)
-	}
-	offset := firstGranule - firstSamples
-	if eos {
-		return finalGranule - offset, nil
-	}
-	return totalSamples, nil
+	return lengthScan.finish(finalGranule, eos)
 }
 
 // readOggPage reads one page, verifying its CRC. A clean end at a page boundary

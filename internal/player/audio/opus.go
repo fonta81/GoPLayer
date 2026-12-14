@@ -64,6 +64,22 @@ func newOpusStreamer(file *os.File) (beep.StreamSeekCloser, beep.Format, error) 
 	return streamer, format, nil
 }
 
+func convertOpusPCM(pcm []byte, channels int, samples [][2]float64) int {
+	frameBytes := 2 * channels
+	frames := min(len(pcm)/frameBytes, len(samples))
+	for i := 0; i < frames; i++ {
+		base := i * frameBytes
+		left := float64(int16(binary.LittleEndian.Uint16(pcm[base:]))) / 32768
+		if channels == 1 {
+			samples[i] = [2]float64{left, left}
+			continue
+		}
+		right := float64(int16(binary.LittleEndian.Uint16(pcm[base+2:]))) / 32768
+		samples[i] = [2]float64{left, right}
+	}
+	return frames
+}
+
 func (s *opusStreamer) Stream(samples [][2]float64) (int, bool) {
 	if s.err != nil || s.closed || len(samples) == 0 {
 		return 0, false
@@ -94,20 +110,9 @@ func (s *opusStreamer) Stream(samples [][2]float64) (int, bool) {
 		}
 	}
 
-	frames := total / frameBytes
+	frames := convertOpusPCM(buf[:total], s.channels, samples)
 	if leftover := total % frameBytes; leftover > 0 {
 		s.pendingN = copy(s.pending[:], buf[frames*frameBytes:total])
-	}
-
-	for i := 0; i < frames; i++ {
-		base := i * frameBytes
-		left := float64(int16(binary.LittleEndian.Uint16(buf[base:]))) / 32768
-		if s.channels == 1 {
-			samples[i] = [2]float64{left, left}
-			continue
-		}
-		right := float64(int16(binary.LittleEndian.Uint16(buf[base+2:]))) / 32768
-		samples[i] = [2]float64{left, right}
 	}
 
 	s.pos += frames

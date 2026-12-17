@@ -7,3 +7,4 @@ dist/
 /docs/superpowers
 /.worktrees
 /.github/copilot-instructions.md
+/test_music/music

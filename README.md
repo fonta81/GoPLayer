@@ -10,24 +10,15 @@ GoPlayer brings a modern, sleek audio playback experience directly to your termi
 
 ## Key Features
 
-- **Terminal User Interface (TUI)**: Beautiful and responsive terminal interface with custom status indicators, progress bars, and track controls.
-- **Interactive Main Menu**: Intuitive main menu to trigger actions (Play track, Pause/Stop, Next/Previous song, Music library, Settings, Quit).
-- **Dynamic File Explorer**: Built-in visual directory picker (`o` / `ctrl+o` or via menu) allowing you to browse subfolders and change your music directory on the fly (confined securely to your user home directory).
-- **Persistent Configuration**: Automatically remembers the last selected music folder in `~/.config/goplayer/config.json`.
-- **Multiple Format Support**: Decodes and plays **MP3**, **WAV**, **FLAC**, **OGG** (Vorbis and Opus), and **Opus** (`.opus`) audio files seamlessly.
-- **Audio Control & Engine**:
-  - Fine-grained volume control with logarithmic scaling, limiter effect, and instant muting.
-  - Seeking capability (jump forward/backward by configurable intervals).
-- **Playlist & Queue Management**:
-  - Interactive playlist displaying current, upcoming, and previous tracks.
-  - Ability to remove individual tracks from the active session.
-- **Metadata Extraction**: Automatically extracts **Title**, **Artist**, and **Album** metadata from audio tags.
-- **Quick Filter**: Press `Ctrl+F` to open an inline fuzzy/substring search bar that filters the playlist by Title or Artist in real time. Navigate matches with ↑/↓ or j/k, press `Enter` to play the highlighted track, and `Esc` to clear/close the filter.
-- **5-Band Equalizer**: Parametric biquad EQ (60Hz, 250Hz, 1kHz, 4kHz, 10kHz, ±12 dB per band) with bypass toggle and persistent settings. Press `e` to adjust.
-- **Playback Modes**:
-  - **Shuffle**: Randomized playlist order.
-  - **Repeat Modes**: Repeat Off, Repeat One (single track), or Repeat All (entire playlist).
-- **Graceful Fallbacks & Auto-Scanning**: Automatically scans local folders (`./music`, `./songs`, `~/Music`, `~/Música`), user config, or accepts a custom command-line directory flag.
+- **Terminal User Interface (TUI)**: Sleek, responsive interface with status indicators, progress bars, track controls, and an interactive main menu for all actions.
+- **Music Library & Directory Browser**: Visual picker (`o` / `Ctrl+O`) to browse subfolders and change the music directory on the fly (confined to `$HOME`). Automatically scans `./music`, `./songs`, `~/Music`, `~/Música`, the saved config, or a custom `-dir` flag.
+- **Persistent Configuration**: Remembers the last selected music folder and equalizer settings in `~/.config/goplayer/config.json`.
+- **Multiple Format Support**: Plays **MP3**, **WAV**, **FLAC**, **OGG** (Vorbis and Opus), and **Opus** (`.opus`).
+- **Playback & Audio Control**: Play/pause, next/previous, seeking, and fine-grained volume with logarithmic scaling, limiter, and instant mute.
+- **Playlist & Metadata**: Interactive queue showing current, upcoming, and previous tracks, with track removal and automatic **Title**, **Artist**, and **Album** metadata extraction.
+- **Quick Filter**: `Ctrl+F` opens an inline fuzzy/substring search that filters the playlist by Title or Artist in real time.
+- **5-Band Equalizer**: Parametric biquad EQ (60Hz, 250Hz, 1kHz, 4kHz, 10kHz, ±12 dB per band) with bypass toggle and persistent settings (`e`).
+- **Playback Modes**: **Shuffle** and **Repeat** Off / One / All.
 
 ---
 

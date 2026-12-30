@@ -10,24 +10,15 @@ GoPlayer ofrece una experiencia de reproducción de audio moderna y elegante dir
 
 ## Características Principales
 
-- **Interfaz de Usuario de Terminal (TUI)**: Interfaz de terminal hermosa y responsiva con indicadores de estado, barras de progreso y controles de pista personalizados.
-- **Menú Principal Interactivo**: Menú principal intuitivo para iniciar acciones (Reproducir pista, Pausar/Detener, Siguiente/Anterior canción, Biblioteca musical, Configuración y Salir).
-- **Explorador de Archivos Dinámico**: Selector visual de directorios integrado (`o` / `ctrl+o` o desde el menú) que permite explorar subcarpetas y cambiar el directorio de música sobre la marcha (restringido de forma segura dentro del directorio de usuario `$HOME`).
-- **Configuración Persistente**: Recuerda automáticamente la última carpeta seleccionada guardándola en `~/.config/goplayer/config.json`.
-- **Soporte para Múltiples Formatos**: Decodifica y reproduce archivos de audio **MP3**, **WAV**, **FLAC**, **OGG** (Vorbis y Opus) y **Opus** (`.opus`) sin problemas.
-- **Control de Audio y Motor**:
-  - Control de volumen preciso con escala logarítmica, efecto limitador y silenciado instantáneo.
-  - Capacidad de búsqueda (saltar hacia adelante/atrás mediante intervalos configurables).
-- **Gestión de Lista de Reproducción y Cola**:
-  - Lista de reproducción interactiva que muestra las pistas actuales, futuras y anteriores.
-  - Capacidad de eliminar pistas individuales de la sesión activa.
-- **Extracción de Metadatos**: Extrae automáticamente metadatos de **Título**, **Artista** y **Álbum** de las etiquetas de audio.
-- **Filtro Rápido (Quick Filter)**: Presiona `Ctrl+F` para abrir una barra de búsqueda en línea (fuzzy/substring) que filtra la lista por Título o Artista en tiempo real. Navega coincidencias con ↑/↓ o j/k, presiona `Enter` para reproducir la pista seleccionada y `Esc` para cerrar/limpiar el filtro.
-- **Ecualizador de 5 Bandas**: EQ paramétrico con biquads (60Hz, 250Hz, 1kHz, 4kHz, 10kHz, ±12 dB por banda), bypass y ajustes persistentes. Presiona `e` para ajustarlo.
-- **Modos de Reproducción**:
-  - **Aleatorio (Shuffle)**: Orden de lista de reproducción aleatorio.
-  - **Modos de Repetición**: Repetición desactivada, Repetir una (pista única) o Repetir todo (lista completa).
-- **Fallbacks Elegantes y Auto-escaneo**: Escanea automáticamente carpetas locales (`./music`, `./songs`, `~/Music`, `~/Música`), la configuración del usuario o acepta un flag de directorio personalizado en la línea de comandos.
+- **Interfaz de Usuario de Terminal (TUI)**: Interfaz elegante y responsiva con indicadores de estado, barras de progreso, controles de pista y un menú principal interactivo para todas las acciones.
+- **Biblioteca Musical y Explorador de Directorios**: Selector visual (`o` / `Ctrl+O`) para explorar subcarpetas y cambiar el directorio de música sobre la marcha (restringido a `$HOME`). Escanea automáticamente `./music`, `./songs`, `~/Music`, `~/Música`, la configuración guardada o un flag `-dir` personalizado.
+- **Configuración Persistente**: Recuerda la última carpeta de música seleccionada y los ajustes del ecualizador en `~/.config/goplayer/config.json`.
+- **Soporte para Múltiples Formatos**: Reproduce **MP3**, **WAV**, **FLAC**, **OGG** (Vorbis y Opus) y **Opus** (`.opus`).
+- **Reproducción y Control de Audio**: Play/pausa, siguiente/anterior, búsqueda en la pista y control de volumen preciso con escala logarítmica, limitador y silenciado instantáneo.
+- **Lista de Reproducción y Metadatos**: Cola interactiva con pistas actuales, futuras y anteriores, eliminación de pistas y extracción automática de metadatos de **Título**, **Artista** y **Álbum**.
+- **Filtro Rápido (Quick Filter)**: `Ctrl+F` abre una búsqueda en línea (fuzzy/substring) que filtra la lista por Título o Artista en tiempo real.
+- **Ecualizador de 5 Bandas**: EQ paramétrico con biquads (60Hz, 250Hz, 1kHz, 4kHz, 10kHz, ±12 dB por banda) con bypass y ajustes persistentes (`e`).
+- **Modos de Reproducción**: **Aleatorio (Shuffle)** y **Repetición** desactivada / una / todo.
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Errores claros
 
-- [ ] **Tema visual mal atribuido** — `README.md:7` / `README.es.md:7`: dice "Dracula-themed / inspirado en Dracula", pero la paleta real es **Catppuccin Mocha** (`#F5C2E7`, `#94E2D5`, `#A6E3A1`…; ver `menu/menu_view.go:10` y `internal/player/tui/theme.go`).
+- [x] **Tema visual mal atribuido** — `README.md:7` / `README.es.md:7`: dice "Dracula-themed / inspirado en Dracula", pero la paleta real es **Catppuccin Mocha** (`#F5C2E7`, `#94E2D5`, `#A6E3A1`…; ver `menu/menu_view.go:10` y `internal/player/tui/theme.go`).
 - [ ] **`Esc` para volver al menú principal** — `README.md:153` / `README.es.md:153`: dice "when not in filter or directory browser / cuando no se está en el filtro ni en el explorador", pero también queda desactivado cuando el **ecualizador está abierto** (`internal/player/tui/root.go`, condición `!equalizer.Active`).
 
 ## Errores menores / de precisión

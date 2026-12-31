@@ -4,7 +4,7 @@
 
 > Un reproductor de música TUI (Interfaz de Usuario de Terminal) completo, escrito en Go y potenciado por **Bubble Tea**, **Lipgloss** y **Beep**.
 
-GoPlayer ofrece una experiencia de reproducción de audio moderna y elegante directamente en tu terminal. Construido siguiendo **The Elm Architecture** (Model-View-Update), proporciona una navegación fluida, exploración dinámica de directorios, controles de volumen, modos de reproducción personalizables y un estilo visual inspirado en Dracula.
+GoPlayer ofrece una experiencia de reproducción de audio moderna y elegante directamente en tu terminal. Construido siguiendo **The Elm Architecture** (Model-View-Update), proporciona una navegación fluida, exploración dinámica de directorios, controles de volumen, modos de reproducción personalizables y un estilo visual inspirado en Catppuccin Mocha.
 
 ---
 
